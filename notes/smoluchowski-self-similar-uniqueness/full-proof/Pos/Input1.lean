@@ -54,7 +54,6 @@ lemma Uf_gd {e : ℝ} : Gd e (2 - e) 1 (Uf e) := by
   · exact (Uf_le e t).1
   · rw [show -((2 - e) * t) = (e - 2) * t by ring]; exact (Uf_le e t).2
 
-lemma Fr_nn (z : ℝ) : 0 ≤ Fr z := mul_nonneg (sub_nonneg.2 (exp_le_one_iff.2 (neg_nonpos.2 (exp_pos _).le))) (exp_pos _).le
 lemma Fr_le (z : ℝ) : Fr z ≤ 1 := by
   have a : 1 - exp (-exp z) ≤ exp z := by linarith [add_one_le_exp (-exp z)]
   refine (mul_le_mul_of_nonneg_right a (exp_pos _).le).trans_eq ?_
@@ -223,14 +222,70 @@ lemma G_U {j : ℝ} (j0 : 0 < j) (j1 : j < 1) (z : ℝ) :
     setIntegral_congr_fun measurableSet_Ioc inner, integral_const_mul]
   rfl
 
-lemma kernel_id {j : ℝ} (j0 : 0 < j) (j1 : j < 1) (z : ℝ) :
-    Summable (fun k : ℕ => hc j (k + 1) * Rf (k + 1) (Uf (1 - j)) z) ∧ Gamma (2 - j) * Fr z = Cv j (Uf (1 - j)) z := by
+/-- the recovery operator `Cv j` is integration against this weight -/
+def Cw (j w : ℝ) : ℝ := if w ≤ 0 then j * exp w else 1 - j ^ 2 + Gamma (2 - j) * Kk j w
+
+lemma Cw_facts {j : ℝ} (j0 : 0 < j) (j1 : j < 1) : AEStronglyMeasurable (Cw j) ∧ (∀ w, 0 ≤ Cw j w) ∧
+    ∀ w, 0 < w → 0 ≤ Gamma (2 - j) * Kk j w := by
+  have K : ∀ w, 0 < w → 0 ≤ Gamma (2 - j) * Kk j w := fun w hw =>
+    (kernel_series j1 hw).nonneg fun k => mul_nonneg ((hc_sign (by linarith) j1 k).1 j0.le) (exp_pos _).le
+  refine ⟨?_, fun w => ?_, K⟩
+  · rw [← Measure.restrict_univ (μ := volume), ← Iic_union_Ioi (a := (0:ℝ)), aestronglyMeasurable_union_iff]
+    constructor
+    · exact (by fun_prop : Continuous fun w => j * exp w).aestronglyMeasurable.congr
+        (ae_restrict_of_forall_mem measurableSet_Iic fun w hw => (if_pos hw).symm)
+    · exact (aestronglyMeasurable_const.add ((kernel_mass (by linarith) j1).1.aestronglyMeasurable.const_mul _)).congr
+        (ae_restrict_of_forall_mem measurableSet_Ioi fun w hw => (if_neg (not_le.2 hw)).symm)
+  · unfold Cw; split_ifs with h
+    · positivity
+    · exact add_nonneg (by nlinarith) (K w (not_le.1 h))
+
+lemma Cv_int {j : ℝ} (j0 : 0 < j) (j1 : j < 1) {f : ℝ → ℝ} (cf : Continuous f) {t : ℝ} (i : Integrable fun w => Cw j w * f (t + w)) :
+    HasSum (fun k : ℕ => hc j (k + 1) * Rf (k + 1) f t) (∫ w in Ioi 0, Gamma (2 - j) * Kk j w * f (t + w)) ∧
+    Cv j f t = ∫ w, Cw j w * f (t + w) := by
+  obtain ⟨-, -, K⟩ := Cw_facts j0 j1
+  have j2 : 0 < 1 - j ^ 2 := by nlinarith
+  have hnn : ∀ k : ℕ, 0 ≤ hc j (k + 1) := fun k => (hc_sign (by linarith) j1 k).1 j0.le
+  have pos : ∀ w ∈ Ioi (0:ℝ), Cw j w * f (t + w) = (1 - j ^ 2) * f (t + w) + Gamma (2 - j) * Kk j w * f (t + w) := fun w hw => by
+    rw [Cw, if_neg (not_le.2 hw), add_mul]
+  have i0 : IntegrableOn (fun w => f (t + w)) (Ioi 0) := by
+    refine (i.norm.integrableOn.const_mul (1 - j ^ 2)⁻¹).mono' (Continuous.aestronglyMeasurable (by fun_prop))
+      (ae_restrict_of_forall_mem measurableSet_Ioi fun w hw => ?_)
+    rw [← div_eq_inv_mul, le_div_iff₀' j2, norm_mul, Cw, if_neg (not_le.2 hw), norm_of_nonneg (add_nonneg j2.le (K w hw))]
+    exact mul_le_mul_of_nonneg_right (le_add_of_nonneg_right (K w hw)) (norm_nonneg _)
+  have i1 : IntegrableOn (fun w => Gamma (2 - j) * Kk j w * f (t + w)) (Ioi 0) :=
+    (i.integrableOn.sub (i0.const_mul (1 - j ^ 2))).congr_fun (fun w hw => by simp only [Pi.sub_apply, pos w hw]; ring) measurableSet_Ioi
+  have S : HasSum (fun k : ℕ => hc j (k + 1) * Rf (k + 1) f t) (∫ w in Ioi 0, Gamma (2 - j) * Kk j w * f (t + w)) := by
+    have h := hasSum_integral_of_dominated_convergence (μ := volume.restrict (Ioi (0:ℝ)))
+      (F := fun (k : ℕ) w => hc j (k + 1) * exp (-(((k:ℝ) + 1) * w)) * f (t + w)) (f := fun w => Gamma (2 - j) * Kk j w * f (t + w))
+      (fun (k : ℕ) w => hc j (k + 1) * exp (-(((k:ℝ) + 1) * w)) * ‖f (t + w)‖)
+      (fun k => Continuous.aestronglyMeasurable (by fun_prop))
+      (fun k => .of_forall fun w => by rw [norm_mul, norm_of_nonneg (mul_nonneg (hnn k) (exp_pos _).le)])
+      (ae_restrict_of_forall_mem measurableSet_Ioi fun w hw => ((kernel_series j1 hw).mul_right _).summable)
+      (i1.norm.congr (ae_restrict_of_forall_mem measurableSet_Ioi fun w hw => by
+        beta_reduce; rw [norm_mul, norm_of_nonneg (K w hw)]; exact ((kernel_series j1 hw).mul_right _).tsum_eq.symm))
+      (ae_restrict_of_forall_mem measurableSet_Ioi fun w hw => (kernel_series j1 hw).mul_right _)
+    simpa only [mul_assoc, integral_const_mul, Rf] using h
+  refine ⟨S, ?_⟩
+  have L : ∫ w in Iic 0, Cw j w * f (t + w) = j * Lf 1 f t := by
+    have h := integral_comp_neg_Ioi 0 fun w => Cw j w * f (t + w)
+    rw [neg_zero] at h
+    rw [← h, Lf, ← integral_const_mul]
+    refine setIntegral_congr_fun measurableSet_Ioi fun y (hy : 0 < y) => ?_
+    simp only [Cw, if_pos (neg_nonpos.2 hy.le), one_mul, sub_eq_add_neg, mul_assoc]
+  rw [Cv, S.tsum_eq, ← intervalIntegral.integral_Iic_add_Ioi i.integrableOn i.integrableOn, L,
+    setIntegral_congr_fun measurableSet_Ioi pos, integral_add (i0.const_mul _) i1, integral_const_mul]
+  simp only [Rf, zero_mul, neg_zero, exp_zero, one_mul]
+  ring
+
+lemma kernel_int {j : ℝ} (j0 : 0 < j) (j1 : j < 1) (z : ℝ) : Integrable (fun w => Cw j w * Uf (1 - j) (z + w)) ∧
+    ∫ w, Cw j w * Uf (1 - j) (z + w) = Gamma (2 - j) * Fr z := by
   set U := Uf (1 - j) with hU
   have g : Gd (1 - j) (1 + j) 1 U := by
     rw [hU, show (1:ℝ) + j = 2 - (1 - j) by ring]; exact Uf_gd
   have m0 : 0 < 1 - j := by linarith
   have n0 : 0 < 1 + j := by linarith
-  have Unn : ∀ x, 0 ≤ U x := Uf_nn _
+  have cU : Continuous fun w => U (z + w) := g.c.comp (continuous_const_add z)
   have B : Bd (1 - j) (1 / 2) U := by
     refine ⟨g.c, 1, fun c c1 c2 x => ?_⟩
     rw [one_mul]
@@ -243,99 +298,39 @@ lemma kernel_id {j : ℝ} (j0 : 0 < j) (j1 : j < 1) (z : ℝ) :
     (fun w => by
       have G := (Gamma_pos_of_pos m0).ne'
       rw [hU, G_U j0 j1 w]; field_simp) z
-  have KcL : Kc 1 (Gu j) z = Lf 1 (Gu j) z := rfl
-  rw [KcL, Gu_sum j0 z] at F
+  rw [show Kc 1 (Gu j) z = Lf 1 (Gu j) z from rfl, Gu_sum j0 z, show Kc 1 U z = Lf 1 U z from rfl, ← int_shift U z] at F
   have G2 := cst_mul j1
-  have Ki : IntegrableOn (fun w => Kk j w * U (z + w)) (Ioi 0) :=
-    (kernel_mass (by linarith) j1).1.mul_bdd (c := 1) (g.c.comp (continuous_const.add continuous_id)).aestronglyMeasurable
-      (.of_forall fun w => g.bdd m0 n0 _)
-  have hnn : ∀ k : ℕ, 0 ≤ hc j (k + 1) := fun k => (hc_sign (by linarith) j1 k).1 j0.le
-  have S : HasSum (fun k : ℕ => hc j (k + 1) * Rf (k + 1) U z) (∫ w in Ioi 0, Gamma (2 - j) * (Kk j w * U (z + w))) := by
-    have P : ∀ w ∈ Ioi (0:ℝ), HasSum (fun k : ℕ => hc j (k + 1) * (exp (-(((k:ℝ) + 1) * w)) * U (z + w)))
-        (Gamma (2 - j) * (Kk j w * U (z + w))) := fun w hw => by
-      have := (kernel_series j1 hw).mul_right (U (z + w))
-      simpa only [mul_assoc] using this
-    have h := hasSum_integral_of_dominated_convergence (μ := volume.restrict (Ioi (0:ℝ)))
-      (F := fun (k : ℕ) w => hc j (k + 1) * (exp (-(((k:ℝ) + 1) * w)) * U (z + w)))
-      (f := fun w => Gamma (2 - j) * (Kk j w * U (z + w)))
-      (fun (k : ℕ) w => hc j (k + 1) * (exp (-(((k:ℝ) + 1) * w)) * U (z + w)))
-      (fun k => by
-        have := g.c
-        exact Continuous.aestronglyMeasurable (by fun_prop))
-      (fun k => .of_forall fun w => by
-        rw [norm_of_nonneg (mul_nonneg (hnn k) (mul_nonneg (exp_pos _).le (Unn _)))])
-      (ae_restrict_of_forall_mem measurableSet_Ioi fun w hw => (P w hw).summable)
-      ((Ki.const_mul (Gamma (2 - j))).congr (ae_restrict_of_forall_mem measurableSet_Ioi fun w hw => (P w hw).tsum_eq.symm))
-      (ae_restrict_of_forall_mem measurableSet_Ioi fun w hw => P w hw)
-    simpa only [integral_const_mul, Rf] using h
-  refine ⟨S.summable, ?_⟩
-  unfold Cv
-  rw [S.tsum_eq, integral_const_mul, F]
-  have e1 : Kc 1 U z = Lf 1 U z := rfl
-  have e2 : ∫ y in Ioi z, U y = Rf 0 U z := by
-    unfold Rf; simp only [zero_mul, neg_zero, exp_zero, one_mul]; exact (int_shift U z).symm
-  rw [e1, e2]
-  linear_combination (Lf 1 U z) * G2.1 + (Rf 0 U z) * G2.2
+  have i : Integrable (fun w => Cw j w * U (z + w)) := by
+    rw [← integrableOn_univ, ← Iic_union_Ioi (a := (0:ℝ))]
+    refine IntegrableOn.union ?_ ?_
+    · exact IntegrableOn.congr_fun (f := fun w => j * exp w * U (z + w))
+        (((integrableOn_exp_Iic 0).const_mul j).mul_bdd cU.aestronglyMeasurable (.of_forall fun w => g.bdd m0 n0 _))
+        (fun w hw => by simp only [Cw, if_pos (show w ≤ 0 from hw)]) measurableSet_Iic
+    · exact IntegrableOn.congr_fun ((((g.int m0 n0).comp_add_left z).integrableOn.const_mul (1 - j ^ 2)).add (((kernel_mass (by linarith) j1).1.const_mul
+        (Gamma (2 - j))).mul_bdd cU.aestronglyMeasurable (.of_forall fun w => g.bdd m0 n0 _)))
+        (fun w hw => by simp only [Pi.add_apply, Cw, if_neg (not_le.2 (show 0 < w from hw))]; ring) measurableSet_Ioi
+  refine ⟨i, ?_⟩
+  obtain ⟨S, E⟩ := Cv_int j0 j1 g.c i
+  rw [← E, Cv, S.tsum_eq, F]
+  simp only [mul_assoc, integral_const_mul, Rf, zero_mul, neg_zero, exp_zero, one_mul]
+  linear_combination -(Lf 1 U z) * G2.1 - (∫ y in Ioi 0, U (z + y)) * G2.2
 
-/-! ### Fubini for the scaled transforms -/
+lemma kernel_id {j : ℝ} (j0 : 0 < j) (j1 : j < 1) (z : ℝ) :
+    Summable (fun k : ℕ => hc j (k + 1) * Rf (k + 1) (Uf (1 - j)) z) ∧ Gamma (2 - j) * Fr z = Cv j (Uf (1 - j)) z := by
+  obtain ⟨i, e⟩ := kernel_int j0 j1 z
+  obtain ⟨S, E⟩ := Cv_int j0 j1 (Uf_cont _) i
+  exact ⟨S.summable, by rw [E, e]⟩
+
+/-! ### the recovery formula -/
 def Sm (g U : ℝ → ℝ) (t : ℝ) : ℝ := ∫ x in Ioi 0, g x * U (t + log x)
 
-lemma Sm_fub {g U w : ℝ → ℝ} {σ : ℝ} (mg : Measurable g) (ig : IntegrableOn g (Ioi 0)) (cU : Continuous U) (iU : Integrable U)
-    (U0 : ∀ z, 0 ≤ U z) (mw : Measurable w) (w1 : ∀ y, 0 < y → |w y| ≤ 1) (hσ : σ = 1 ∨ σ = -1) (t : ℝ) :
-    Integrable (Function.uncurry fun x y => g x * (w y * U (t + σ * y + log x)))
-      ((volume.restrict (Ioi 0)).prod (volume.restrict (Ioi 0))) := by
-  have m : AEStronglyMeasurable (Function.uncurry fun x y => g x * (w y * U (t + σ * y + log x)))
-      ((volume.restrict (Ioi 0)).prod (volume.restrict (Ioi 0))) := by
-    refine Measurable.aestronglyMeasurable ?_
-    have := cU.measurable
-    unfold Function.uncurry; fun_prop
-  have sh : ∀ c : ℝ, Integrable (fun y => U (t + σ * y + c)) ∧ ∫ y, U (t + σ * y + c) = ∫ z, U z := fun c => by
-    rcases hσ with h | h <;> subst h
-    · have e : (fun y => U (t + 1 * y + c)) = fun y => U (y + (t + c)) := by funext y; congr 1; ring
-      rw [e]; exact ⟨iU.comp_add_right _, integral_add_right_eq_self U _⟩
-    · have e : (fun y => U (t + -1 * y + c)) = fun y => U ((t + c) - y) := by funext y; congr 1; ring
-      rw [e]; exact ⟨iU.comp_sub_left _, integral_sub_left_eq_self U _ _⟩
-  have key : ∀ x y : ℝ, 0 < y → ‖g x * (w y * U (t + σ * y + log x))‖ ≤ |g x| * U (t + σ * y + log x) := fun x y hy => by
-    rw [norm_mul, norm_mul, norm_of_nonneg (U0 _), Real.norm_eq_abs, Real.norm_eq_abs]
-    exact mul_le_mul_of_nonneg_left (mul_le_of_le_one_left (U0 _) (w1 y hy)) (abs_nonneg _)
-  have one : ∀ x, IntegrableOn (fun y => g x * (w y * U (t + σ * y + log x))) (Ioi 0) := fun x => by
-    refine (((sh (log x)).1.integrableOn (s := Ioi 0)).const_mul |g x|).mono' (Measurable.aestronglyMeasurable ?_)
-      (ae_restrict_of_forall_mem measurableSet_Ioi fun y hy => key x y hy)
-    have := cU.measurable
-    fun_prop
-  rw [integrable_prod_iff m]
-  refine ⟨.of_forall fun x => one x, (ig.abs.mul_const (∫ z, U z)).mono' m.norm.integral_prod_right' (.of_forall fun x => ?_)⟩
-  rw [norm_of_nonneg (integral_nonneg fun _ => norm_nonneg _)]
-  simp only [Function.uncurry]
-  refine (integral_mono_ae (one x).norm (((sh (log x)).1.integrableOn (s := Ioi 0)).const_mul |g x|)
-    (ae_restrict_of_forall_mem measurableSet_Ioi fun y hy => key x y hy)).trans ?_
-  rw [integral_const_mul, ← (sh (log x)).2]
-  exact mul_le_mul_of_nonneg_left (setIntegral_le_integral (sh _).1 (.of_forall fun _ => U0 _)) (abs_nonneg _)
-
-lemma Sm_swap {g U w : ℝ → ℝ} {σ : ℝ} (mg : Measurable g) (ig : IntegrableOn g (Ioi 0)) (cU : Continuous U) (iU : Integrable U)
-    (U0 : ∀ z, 0 ≤ U z) (mw : Measurable w) (w1 : ∀ y, 0 < y → |w y| ≤ 1) (hσ : σ = 1 ∨ σ = -1) (t : ℝ) :
-    ∫ y in Ioi 0, w y * Sm g U (t + σ * y) = ∫ x in Ioi 0, g x * ∫ y in Ioi 0, w y * U (t + log x + σ * y) := by
-  have I := Sm_fub mg ig cU iU U0 mw w1 hσ t
-  have e : ∀ x y : ℝ, w y * U (t + log x + σ * y) = w y * U (t + σ * y + log x) := fun x y => by
-    rw [add_right_comm]
-  simp only [Sm, e, ← integral_const_mul]
-  rw [integral_integral_swap I]
-  exact integral_congr_ae (.of_forall fun y => integral_congr_ae (.of_forall fun x => by ring))
-
-lemma Rf_Sm {g U : ℝ → ℝ} {r : ℝ} (r0 : 0 ≤ r) (mg : Measurable g) (ig : IntegrableOn g (Ioi 0)) (cU : Continuous U) (iU : Integrable U)
-    (U0 : ∀ z, 0 ≤ U z) (t : ℝ) : Rf r (Sm g U) t = ∫ x in Ioi 0, g x * Rf r U (t + log x) := by
-  have h := Sm_swap mg ig cU iU U0 (w := fun y => exp (-(r * y))) (by fun_prop)
-    (fun y hy => by rw [abs_of_pos (exp_pos _), exp_le_one_iff, neg_nonpos]; exact mul_nonneg r0 hy.le) (Or.inl rfl) t
-  simpa only [Rf, one_mul] using h
-lemma Lf_Sm {g U : ℝ → ℝ} {r : ℝ} (r0 : 0 ≤ r) (mg : Measurable g) (ig : IntegrableOn g (Ioi 0)) (cU : Continuous U) (iU : Integrable U)
-    (U0 : ∀ z, 0 ≤ U z) (t : ℝ) : Lf r (Sm g U) t = ∫ x in Ioi 0, g x * Lf r U (t + log x) := by
-  have h := Sm_swap mg ig cU iU U0 (w := fun y => exp (-(r * y))) (by fun_prop)
-    (fun y hy => by rw [abs_of_pos (exp_pos _), exp_le_one_iff, neg_nonpos]; exact mul_nonneg r0 hy.le) (Or.inr rfl) t
-  simpa only [Lf, neg_one_mul, ← sub_eq_add_neg] using h
-
-lemma Sm_int {g U : ℝ → ℝ} {C : ℝ} (ig : IntegrableOn g (Ioi 0)) (cU : Continuous U)
-    (b : ∀ z, |U z| ≤ C) (t : ℝ) : IntegrableOn (fun x => g x * U (t + log x)) (Ioi 0) :=
-  ig.mul_bdd (c := C) (cU.measurable.comp (by fun_prop)).aestronglyMeasurable (.of_forall fun _ => b _)
+lemma Sm_cont {g U : ℝ → ℝ} {C : ℝ} (ig : IntegrableOn g (Ioi 0)) (cU : Continuous U) (b : ∀ z, |U z| ≤ C) :
+    Continuous (Sm g U) := by
+  refine continuous_of_dominated (bound := fun x => |g x| * C)
+    (fun t => ig.aestronglyMeasurable.mul (cU.measurable.comp (by fun_prop)).aestronglyMeasurable)
+    (fun t => .of_forall fun x => ?_) (ig.abs.mul_const C) (.of_forall fun x => by fun_prop)
+  rw [norm_mul, Real.norm_eq_abs, Real.norm_eq_abs]
+  exact mul_le_mul_of_nonneg_left (b _) (abs_nonneg _)
 
 lemma Tx_Sm (e : ℝ) (ξ : ℝ → ℝ) : Tx e ξ = Sm (fun x => x ^ (2 - e) * ξ x) (Uf e) := by
   funext t
@@ -364,97 +359,35 @@ theorem recovery {j : ℝ} (h0 : 0 < j) (h1 : j < 1) {ξ : ℝ → ℝ} (m : Mea
     Summable (fun k : ℕ => hc j (k + 1) * Rf (k + 1) (Tx (1 - j) ξ) t) ∧
     Real.Gamma (2 - j) * Ex 0 j ξ t = j * Lf 1 (Tx (1 - j) ξ) t + (1 - j ^ 2) * Rf 0 (Tx (1 - j) ξ) t
       + ∑' k : ℕ, hc j (k + 1) * Rf (k + 1) (Tx (1 - j) ξ) t := by
-  set g : ℝ → ℝ := fun x => x ^ (1 + j) * ξ x with hg
-  have T : Tx (1 - j) ξ = Sm g (Uf (1 - j)) := by
-    rw [Tx_Sm, hg, show (2:ℝ) - (1 - j) = 1 + j by ring]
-  set U := Uf (1 - j) with hU
-  have mg : Measurable g := by rw [hg]; fun_prop
-  have gd : Gd (1 - j) (1 + j) 1 U := by
-    rw [hU, show (1:ℝ) + j = 2 - (1 - j) by ring]; exact Uf_gd
-  have m0 : 0 < 1 - j := by linarith
-  have n0 : 0 < 1 + j := by linarith
-  have Unn : ∀ x, 0 ≤ U x := Uf_nn _
-  have iU := gd.int m0 n0
-  have cU := gd.c
-  have G0 : 0 < Gamma (2 - j) := Gamma_pos_of_pos (by linarith)
-  have j2 : 0 ≤ 1 - j ^ 2 := by nlinarith
-  have hnn : ∀ k : ℕ, 0 ≤ hc j (k + 1) := fun k => (hc_sign (by linarith) h1 k).1 h0.le
-  have Lnn : ∀ z, 0 ≤ Lf 1 U z := fun z => integral_nonneg fun y => mul_nonneg (exp_pos _).le (Unn _)
-  have Rnn : ∀ r z, 0 ≤ Rf r U z := fun r z => integral_nonneg fun y => mul_nonneg (exp_pos _).le (Unn _)
-  set S : ℝ → ℝ := fun z => ∑' k : ℕ, hc j (k + 1) * Rf (k + 1) U z with hS
-  have Snn : ∀ z, 0 ≤ S z := fun z => tsum_nonneg fun k => mul_nonneg (hnn k) (Rnn _ _)
-  have K : ∀ z, Gamma (2 - j) * Fr z = j * Lf 1 U z + (1 - j ^ 2) * Rf 0 U z + S z := fun z => (kernel_id h0 h1 z).2
-  have le : ∀ z, j * Lf 1 U z ≤ Gamma (2 - j) ∧ (1 - j ^ 2) * Rf 0 U z ≤ Gamma (2 - j) ∧ S z ≤ Gamma (2 - j) := fun z => by
-    have a := (K z).symm.le.trans (mul_le_of_le_one_right G0.le (Fr_le z))
-    have b := mul_nonneg h0.le (Lnn z)
-    have c := mul_nonneg j2 (Rnn 0 z)
-    have d := Snn z
-    exact ⟨by linarith, by linarith, by linarith⟩
-  have j21 : 0 < 1 - j ^ 2 := by nlinarith
-  have bL : ∀ z, |Lf 1 U z| ≤ Gamma (2 - j) / j := fun z => by
-    rw [abs_of_nonneg (Lnn z), le_div_iff₀' h0]; exact (le z).1
-  have bR : ∀ z, |Rf 0 U z| ≤ Gamma (2 - j) / (1 - j ^ 2) := fun z => by
-    rw [abs_of_nonneg (Rnn _ z), le_div_iff₀' j21]; exact (le z).2.1
-  have mR : ∀ r : ℝ, Measurable (Rf r U) := fun r => by
-    refine (StronglyMeasurable.integral_prod_right' (ν := volume.restrict (Ioi (0:ℝ)))
-      (f := fun p : ℝ × ℝ => exp (-(r * p.2)) * U (p.1 + p.2)) ?_).measurable
-    exact Continuous.stronglyMeasurable (by fun_prop)
-  have mL : ∀ r : ℝ, Measurable (Lf r U) := fun r => by
-    refine (StronglyMeasurable.integral_prod_right' (ν := volume.restrict (Ioi (0:ℝ)))
-      (f := fun p : ℝ × ℝ => exp (-(r * p.2)) * U (p.1 - p.2)) ?_).measurable
-    exact Continuous.stronglyMeasurable (by fun_prop)
-  have P : ∀ (k : ℕ) x, ‖g x * (hc j (k + 1) * Rf (k + 1) U (t + log x))‖ = |g x| * (hc j (k + 1) * Rf (k + 1) U (t + log x)) := fun k x => by
-    rw [norm_mul, norm_of_nonneg (mul_nonneg (hnn k) (Rnn _ _)), Real.norm_eq_abs]
-  have sm : ∀ k : ℕ, AEStronglyMeasurable (fun x => g x * (hc j (k + 1) * Rf (k + 1) U (t + log x))) (volume.restrict (Ioi 0)) := fun k => by
-    have := mR (k + 1)
-    exact Measurable.aestronglyMeasurable (by fun_prop)
-  have bS : ∀ x, ‖|g x| * S (t + log x)‖ ≤ |g x| * Gamma (2 - j) := fun x => by
-    rw [norm_of_nonneg (mul_nonneg (abs_nonneg _) (Snn _))]
-    exact mul_le_mul_of_nonneg_left (le _).2.2 (abs_nonneg _)
-  have sumk : ∀ x, Summable (fun k : ℕ => hc j (k + 1) * Rf (k + 1) U (t + log x)) := fun x => (kernel_id h0 h1 _).1
-  have mS : AEStronglyMeasurable (fun x => |g x| * S (t + log x)) (volume.restrict (Ioi 0)) := by
-    have : Measurable S := by
-      refine measurable_of_tendsto_metrizable (f := fun n z => ∑ k ∈ Finset.range n, hc j (k + 1) * Rf (k + 1) U z)
-        (fun n => Finset.measurable_sum _ fun k _ => (mR _).const_mul _)
-        (tendsto_pi_nhds.2 fun z => (kernel_id h0 h1 z).1.hasSum.tendsto_sum_nat)
-    exact Measurable.aestronglyMeasurable (by fun_prop)
-  have iS : IntegrableOn (fun x => |g x| * S (t + log x)) (Ioi 0) :=
-    (i.abs.mul_const (Gamma (2 - j))).mono' mS (.of_forall bS)
-  have H : HasSum (fun k : ℕ => ∫ x in Ioi 0, g x * (hc j (k + 1) * Rf (k + 1) U (t + log x)))
-      (∫ x in Ioi 0, g x * S (t + log x)) := by
-    refine hasSum_integral_of_dominated_convergence
-      (fun (k : ℕ) x => |g x| * (hc j (k + 1) * Rf (k + 1) U (t + log x))) sm
-      (fun k => .of_forall fun x => (P k x).le) (.of_forall fun x => (sumk x).mul_left _)
-      (iS.congr (.of_forall fun x => ?_)) (.of_forall fun x => (sumk x).hasSum.mul_left _)
-    simp only [hS, tsum_mul_left]
-  have E : ∀ k : ℕ, hc j (k + 1) * Rf (k + 1) (Tx (1 - j) ξ) t = ∫ x in Ioi 0, g x * (hc j (k + 1) * Rf (k + 1) U (t + log x)) := fun k => by
-    rw [T, Rf_Sm (by positivity) mg i cU iU Unn, ← integral_const_mul]
-    exact integral_congr_ae (.of_forall fun x => by ring)
-  have H' := H.congr_fun E
-  refine ⟨H'.summable, ?_⟩
-  have iL : IntegrableOn (fun x => g x * Lf 1 U (t + log x)) (Ioi 0) :=
-    i.mul_bdd ((mL 1).comp (by fun_prop)).aestronglyMeasurable (.of_forall fun x => bL _)
-  have iR : IntegrableOn (fun x => g x * Rf 0 U (t + log x)) (Ioi 0) :=
-    i.mul_bdd ((mR 0).comp (by fun_prop)).aestronglyMeasurable (.of_forall fun x => bR _)
-  have iS' : IntegrableOn (fun x => g x * S (t + log x)) (Ioi 0) := by
-    have : AEStronglyMeasurable (fun x => g x * S (t + log x)) (volume.restrict (Ioi 0)) := by
-      have m2 : Measurable S := by
-        refine measurable_of_tendsto_metrizable (f := fun n z => ∑ k ∈ Finset.range n, hc j (k + 1) * Rf (k + 1) U z)
-          (fun n => Finset.measurable_sum _ fun k _ => (mR _).const_mul _)
-          (tendsto_pi_nhds.2 fun z => (kernel_id h0 h1 z).1.hasSum.tendsto_sum_nat)
-      exact Measurable.aestronglyMeasurable (by fun_prop)
-    refine iS.mono' this (.of_forall fun x => ?_)
-    rw [norm_mul, norm_of_nonneg (Snn _), Real.norm_eq_abs]
-  rw [H'.tsum_eq, T, Lf_Sm zero_le_one mg i cU iU Unn, Rf_Sm le_rfl mg i cU iU Unn, Ex_Sm, ← hg]
-  unfold Sm
-  have a1 : Integrable (fun x => j * (g x * Lf 1 U (t + log x))) (volume.restrict (Ioi 0)) := iL.const_mul j
-  have a2 : Integrable (fun x => (1 - j ^ 2) * (g x * Rf 0 U (t + log x))) (volume.restrict (Ioi 0)) := iR.const_mul _
-  have a3 : Integrable (fun x => j * (g x * Lf 1 U (t + log x)) + (1 - j ^ 2) * (g x * Rf 0 U (t + log x)))
-    (volume.restrict (Ioi 0)) := a1.add a2
-  rw [← integral_const_mul, ← integral_const_mul j, ← integral_const_mul (1 - j ^ 2), ← integral_add a1 a2, ← integral_add a3 iS']
-  refine integral_congr_ae (.of_forall fun x => ?_)
-  simp only
-  linear_combination (g x) * K (t + log x)
+  rw [Ex_Sm, show Tx (1 - j) ξ = Sm (fun x => x ^ (1 + j) * ξ x) (Uf (1 - j)) by
+    rw [Tx_Sm, show (2:ℝ) - (1 - j) = 1 + j by ring]]
+  have mg : Measurable fun x => x ^ (1 + j) * ξ x := by fun_prop
+  generalize (fun x => x ^ (1 + j) * ξ x) = g at *
+  have cU := Uf_cont (1 - j)
+  have bU := fun z => (Uf_gd (e := 1 - j)).bdd (by linarith) (by linarith) z
+  obtain ⟨mw, w0, -⟩ := Cw_facts h0 h1
+  have K := kernel_int h0 h1
+  have I : Integrable (Function.uncurry fun x w => g x * (Cw j w * Uf (1 - j) (t + log x + w))) ((volume.restrict (Ioi 0)).prod volume) := by
+    have mm : AEStronglyMeasurable (Function.uncurry fun x w => g x * (Cw j w * Uf (1 - j) (t + log x + w))) ((volume.restrict (Ioi 0)).prod volume) := by
+      have a : Measurable fun p : ℝ × ℝ => Uf (1 - j) (t + log p.1 + p.2) := cU.measurable.comp (by fun_prop)
+      exact (mg.comp measurable_fst).aestronglyMeasurable.mul (mw.comp_snd.mul a.aestronglyMeasurable)
+    refine (integrable_prod_iff mm).2 ⟨.of_forall fun x => by
+      simp only [Function.uncurry]; exact (K (t + log x)).1.const_mul (g x),
+      (i.abs.mul_const (Gamma (2 - j))).mono' mm.norm.integral_prod_right' (.of_forall fun x => ?_)⟩
+    rw [norm_of_nonneg (integral_nonneg fun _ => norm_nonneg _)]
+    simp only [Function.uncurry, norm_mul (g x), norm_of_nonneg (mul_nonneg (w0 _) (Uf_nn _ _)), integral_const_mul, (K _).2]
+    exact mul_le_mul_of_nonneg_left (mul_le_of_le_one_right (Gamma_pos_of_pos (by linarith)).le (Fr_le _)) (norm_nonneg _)
+  have e : ∀ w, ∫ x in Ioi 0, g x * (Cw j w * Uf (1 - j) (t + log x + w)) = Cw j w * Sm g (Uf (1 - j)) (t + w) := fun w => by
+    rw [Sm, ← integral_const_mul]
+    exact integral_congr_ae (.of_forall fun x => by beta_reduce; rw [add_right_comm]; ring)
+  have I2 := I.integral_prod_right
+  simp only [Function.uncurry, e] at I2
+  obtain ⟨S, E⟩ := Cv_int h0 h1 (Sm_cont i cU bU) I2
+  refine ⟨S.summable, ?_⟩
+  refine Eq.trans ?_ E.symm
+  simp only [← e]
+  rw [← integral_integral_swap I, Sm, ← integral_const_mul]
+  exact integral_congr_ae (.of_forall fun x => by simp only [integral_const_mul, (K _).2]; ring)
 
 end
 end Smol1

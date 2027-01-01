@@ -1,4 +1,4 @@
-import Pos.Contract
+import Pos.Defs
 /-! The log-scale flux kernel `B` of CONTINUATION-SHORT 1. -/
 open MeasureTheory Set Filter Topology Real Bio.smoluchowski_self_similar_uniqueness
 namespace Smol1
@@ -20,78 +20,76 @@ lemma LS_meas : MeasurableSet LS := by
     ((measurableSet_lt measurable_fst measurable_const).inter
       (measurableSet_lt (measurable_const.sub measurable_fst) measurable_snd))
 
+lemma beta_int {i j : ℝ} (i1 : i < 1) (j1 : j < 1) : IntegrableOn (fun x : ℝ => x ^ (-i) * (1 - x) ^ (-j)) (Ioo 0 1) := by
+  have := ((Complex.betaIntegral_convergent (u := ((1 - i : ℝ):ℂ)) (v := ((1 - j : ℝ):ℂ)) (by simp; linarith) (by simp; linarith)).1.mono_set
+    Ioo_subset_Ioc_self).norm
+  refine IntegrableOn.congr_fun this (fun x hx => ?_) measurableSet_Ioo
+  have y : 0 < 1 - x := sub_pos.2 hx.2
+  rw [show (1:ℂ) - x = ((1 - x : ℝ):ℂ) by push_cast; ring, norm_mul, Complex.norm_cpow_eq_rpow_re_of_pos hx.1,
+    Complex.norm_cpow_eq_rpow_re_of_pos y]
+  congr 1 <;> congr 1 <;> simp
+
+/-- the Beta integral over `LS` -/
+lemma LS_beta {z w : ℂ} (z1 : z.re < 1) (w0 : 0 < w.re) (w1 : w.re < 1) :
+    IntegrableOn (fun p : ℝ × ℝ => (p.1:ℂ) ^ (-z) * (p.2:ℂ) ^ (-1 - w)) LS ∧
+    ∫ p in LS, (p.1:ℂ) ^ (-z) * (p.2:ℂ) ^ (-1 - w) = Complex.betaIntegral (1 - z) (1 - w) / w := by
+  set F : ℝ × ℝ → ℂ := fun p => (p.1:ℂ) ^ (-z) * (p.2:ℂ) ^ (-1 - w) with hF
+  have mF : Measurable F := by simp only [hF]; fun_prop
+  have sec : ∀ x ∈ Ioo (0:ℝ) 1, (fun y => LS.indicator F (x, y)) = (Ioi (1 - x)).indicator fun y => F (x, y) := fun x hx => by
+    funext y
+    have : (x, y) ∈ LS ↔ y ∈ Ioi (1 - x) := ⟨fun c => c.2.2, fun c => ⟨hx.1, hx.2, c⟩⟩
+    by_cases hy : y ∈ Ioi (1 - x)
+    · rw [indicator_of_mem (this.2 hy), indicator_of_mem hy]
+    · rw [indicator_of_notMem (mt this.1 hy), indicator_of_notMem hy]
+  have out : ∀ x ∉ Ioo (0:ℝ) 1, (fun y => LS.indicator F (x, y)) = fun _ => 0 := fun x hx =>
+    funext fun y => indicator_of_notMem (fun c => hx ⟨c.1, c.2.1⟩) _
+  have re : (-1 - w).re < -1 := by simp [w0]
+  have in1 : ∀ x ∈ Ioo (0:ℝ) 1, IntegrableOn (fun y : ℝ => F (x, y)) (Ioi (1 - x)) := fun x hx => by
+    simp only [hF]; exact (integrableOn_Ioi_cpow_of_lt re (sub_pos.2 hx.2)).const_mul _
+  have nrm : ∀ x ∈ Ioo (0:ℝ) 1, ∫ y, ‖LS.indicator F (x, y)‖ = x ^ (-z.re) * (1 - x) ^ (-w.re) / w.re := fun x hx => by
+    have v0 := sub_pos.2 hx.2
+    have e : ∀ y ∈ Ioi (1 - x), ‖F (x, y)‖ = x ^ (-z.re) * y ^ (-1 - w.re) := fun y hy => by
+      simp only [hF]
+      rw [norm_mul, Complex.norm_cpow_eq_rpow_re_of_pos hx.1, Complex.norm_cpow_eq_rpow_re_of_pos (v0.trans hy)]; simp
+    have s := fun y => congrFun (sec x hx) y
+    simp only [s, norm_indicator_eq_indicator_norm]
+    rw [integral_indicator measurableSet_Ioi, setIntegral_congr_fun measurableSet_Ioi e, integral_const_mul,
+      integral_Ioi_rpow_of_lt (by linarith) v0, show -1 - w.re + 1 = -w.re by ring, neg_div_neg_eq, mul_div_assoc]
+  have I : Integrable (LS.indicator F) (volume.prod volume) := by
+    refine (integrable_prod_iff (mF.indicator LS_meas).aestronglyMeasurable).2 ⟨ae_of_all _ fun x => ?_, ?_⟩
+    · by_cases hx : x ∈ Ioo (0:ℝ) 1
+      · rw [sec x hx]; exact (in1 x hx).integrable_indicator measurableSet_Ioi
+      · rw [out x hx]; exact integrable_zero _ _ _
+    · refine (IntegrableOn.integrable_indicator ((beta_int z1 w1).div_const w.re) measurableSet_Ioo).congr (ae_of_all _ fun x => ?_)
+      by_cases hx : x ∈ Ioo (0:ℝ) 1
+      · rw [indicator_of_mem hx]; exact (nrm x hx).symm
+      · have o := fun y => congrFun (out x hx) y
+        simp only [indicator_of_notMem hx, o, norm_zero, integral_zero]
+  refine ⟨(integrable_indicator_iff LS_meas).1 I, ?_⟩
+  have inner : (fun x => ∫ y, LS.indicator F (x, y)) = (Ioo (0:ℝ) 1).indicator
+      fun x => (x:ℂ) ^ (-z) * ((1 - x : ℝ):ℂ) ^ (-w) / w := by
+    funext x
+    by_cases hx : x ∈ Ioo (0:ℝ) 1
+    · rw [indicator_of_mem hx, sec x hx, integral_indicator measurableSet_Ioi]
+      simp only [hF]
+      rw [integral_const_mul, integral_Ioi_cpow_of_lt re (sub_pos.2 hx.2), show -1 - w + 1 = -w by ring, neg_div_neg_eq, mul_div_assoc]
+    · rw [indicator_of_notMem hx, out x hx, integral_zero]
+  rw [← integral_indicator LS_meas, Measure.volume_eq_prod, integral_prod _ I, inner, integral_indicator measurableSet_Ioo, integral_div]
+  unfold Complex.betaIntegral
+  rw [intervalIntegral.integral_of_le zero_le_one, integral_Ioc_eq_integral_Ioo]
+  congr 1
+  refine setIntegral_congr_fun measurableSet_Ioo fun x _ => ?_
+  simp only [sub_sub_cancel_left, Complex.ofReal_sub, Complex.ofReal_one]
+
 /-- one term of the majorant -/
 def Lm (i j : ℝ) (p : ℝ × ℝ) : ℝ := p.1 ^ (-i) * p.2 ^ (-1 - j)
 
-lemma Lm_int {i j : ℝ} (i0 : 0 ≤ i) (i1 : i < 1) (j0 : 0 < j) (j1 : j < 1) :
-    IntegrableOn (Lm i j) LS := by
-  set S : ℝ → Set ℝ := fun y => Ioi (1 - y) with hS
-  have ind : LS.indicator (Lm i j) = fun p : ℝ × ℝ =>
-      (Ioo (0:ℝ) 1).indicator (fun y => y ^ (-i) * (S y).indicator (fun z => z ^ (-1 - j)) p.2) p.1 := by
-    funext p
-    by_cases h1 : p.1 ∈ Ioo (0:ℝ) 1
-    · by_cases h2 : p.2 ∈ S p.1
-      · have m : p ∈ LS := ⟨h1.1, h1.2, h2⟩
-        rw [indicator_of_mem m, indicator_of_mem h1, indicator_of_mem h2]; rfl
-      · have m : p ∉ LS := fun h => h2 h.2.2
-        rw [indicator_of_notMem m, indicator_of_mem h1, indicator_of_notMem h2, mul_zero]
-    · have m : p ∉ LS := fun h => h1 ⟨h.1, h.2.1⟩
-      rw [indicator_of_notMem m, indicator_of_notMem h1]
-  rw [← integrable_indicator_iff LS_meas]
-  have meas : AEStronglyMeasurable (LS.indicator (Lm i j)) (volume.prod volume) := by
-    have : Measurable (Lm i j) := by unfold Lm; fun_prop
-    exact (this.indicator LS_meas).aestronglyMeasurable
-  rw [Measure.volume_eq_prod, integrable_prod_iff meas, ind]
-  have inner : ∀ y ∈ Ioo (0:ℝ) 1, IntegrableOn (fun z : ℝ => z ^ (-1 - j)) (S y) := fun y hy =>
-    integrableOn_Ioi_rpow_of_lt (by linarith) (by linarith [hy.2])
-  refine ⟨ae_of_all _ fun y => ?_, ?_⟩
-  · by_cases hy : y ∈ Ioo (0:ℝ) 1
-    · simp only [indicator_of_mem hy]
-      exact (((inner y hy).integrable_indicator measurableSet_Ioi).const_mul _)
-    · simp only [indicator_of_notMem hy]; exact integrable_zero _ _ _
-  have val : (fun y => ∫ z, ‖(Ioo (0:ℝ) 1).indicator (fun y => y ^ (-i) *
-      (S y).indicator (fun z => z ^ (-1 - j)) z) y‖) =
-      (Ioo (0:ℝ) 1).indicator (fun y => y ^ (-i) * ((1 - y) ^ (-j) / j)) := by
-    funext y
-    by_cases hy : y ∈ Ioo (0:ℝ) 1
-    · simp only [indicator_of_mem hy]
-      have n : ∀ z, ‖y ^ (-i) * (S y).indicator (fun z => z ^ (-1 - j)) z‖
-          = y ^ (-i) * (S y).indicator (fun z => z ^ (-1 - j)) z := fun z => by
-        refine Real.norm_of_nonneg (mul_nonneg (rpow_nonneg hy.1.le _) (indicator_nonneg (fun w hw => ?_) _))
-        have : 1 - y < w := hw
-        exact rpow_nonneg (by linarith [hy.2]) _
-      simp only [n]
-      rw [integral_const_mul, integral_indicator measurableSet_Ioi,
-        integral_Ioi_rpow_of_lt (by linarith) (by linarith [hy.2])]
-      rw [show -1 - j + 1 = -j by ring, neg_div_neg_eq]
-    · simp only [indicator_of_notMem hy, norm_zero, integral_zero]
-  rw [val, integrable_indicator_iff measurableSet_Ioo]
-  have A : IntegrableOn (fun y : ℝ => y ^ (-i)) (Ioo 0 1) :=
-    (intervalIntegral.integrableOn_Ioo_rpow_iff one_pos).2 (by linarith)
-  have B : IntegrableOn (fun y : ℝ => (1 - y) ^ (-j)) (Ioo 0 1) := by
-    have h := (intervalIntegral.intervalIntegrable_rpow' (a := 0) (b := 1) (r := -j) (by linarith)).comp_sub_left 1
-    simp only [sub_zero, sub_self] at h
-    exact ((intervalIntegrable_iff_integrableOn_Ioo_of_le zero_le_one).1 h.symm)
-  refine Integrable.mono' (((A.const_mul (2 ^ j)).add (B.const_mul (2 ^ i))).div_const j)
-    (Measurable.aestronglyMeasurable (by fun_prop)) ?_
-  refine (ae_restrict_iff' measurableSet_Ioo).2 (ae_of_all _ fun y hy => ?_)
-  have y0 : 0 < y := hy.1
-  have y1 : 0 < 1 - y := by linarith [hy.2]
-  have P := rpow_pos_of_pos y0 (-i)
-  have Q := rpow_pos_of_pos y1 (-j)
-  rw [Real.norm_of_nonneg (by positivity), mul_div_assoc']
-  refine div_le_div_of_nonneg_right ?_ j0.le
-  have half : ∀ t e : ℝ, 1/2 ≤ t → 0 ≤ e → t ^ (-e) ≤ 2 ^ e := fun t e ht he => by
-    have h := rpow_le_rpow_of_nonpos (by norm_num : (0:ℝ) < 1/2) ht (neg_nonpos.2 he)
-    rwa [one_div, inv_rpow zero_le_two, rpow_neg zero_le_two, inv_inv] at h
-  simp only [Pi.add_apply]
-  rcases le_total y (1/2) with h | h
-  · have := mul_le_mul_of_nonneg_left (half (1 - y) j (by linarith) j0.le) P.le
-    have := mul_nonneg (rpow_nonneg (zero_le_two : (0:ℝ) ≤ 2) i) Q.le
-    linarith
-  · have := mul_le_mul_of_nonneg_right (half y i h i0) Q.le
-    have := mul_nonneg (rpow_nonneg (zero_le_two : (0:ℝ) ≤ 2) j) P.le
-    linarith
+lemma LS_pos {p : ℝ × ℝ} (hp : p ∈ LS) : 0 < p.1 ∧ 0 < p.2 := ⟨hp.1, lt_trans (sub_pos.2 hp.2.1) hp.2.2⟩
+
+lemma Lm_int {i j : ℝ} (_ : 0 ≤ i) (i1 : i < 1) (j0 : 0 < j) (j1 : j < 1) : IntegrableOn (Lm i j) LS :=
+  IntegrableOn.congr_fun (LS_beta (z := (i:ℂ)) (w := (j:ℂ)) i1 j0 j1).1.norm (fun p hp => by
+    simp only [Lm]
+    rw [norm_mul, Complex.norm_cpow_eq_rpow_re_of_pos (LS_pos hp).1, Complex.norm_cpow_eq_rpow_re_of_pos (LS_pos hp).2]; simp) LS_meas
 
 /-- majorant for exponents in `[l, u]` -/
 def Lmaj (l u : ℝ) (p : ℝ × ℝ) : ℝ := 2 * (Lm u l p + Lm u u p)
@@ -102,8 +100,8 @@ lemma Lmaj_int {l u : ℝ} (l0 : 0 < l) (lu : l ≤ u) (u1 : u < 1) : Integrable
 
 lemma Lm_le {l u i j : ℝ} (hi : i ≤ u) (hj : l ≤ j) (hj' : j ≤ u) {p : ℝ × ℝ} (hp : p ∈ LS) :
     Lm i j p ≤ Lm u l p + Lm u u p := by
-  obtain ⟨a0, a1, b0⟩ := hp
-  have p2 : 0 < p.2 := lt_trans (by linarith) b0
+  obtain ⟨a0, p2⟩ := LS_pos hp
+  have a1 := hp.2.1
   have h1 : p.1 ^ (-i) ≤ p.1 ^ (-u) := rpow_le_rpow_of_exponent_ge a0 a1.le (by linarith)
   have h2 : p.2 ^ (-1 - j) ≤ p.2 ^ (-1 - l) + p.2 ^ (-1 - u) := by
     rcases le_total p.2 1 with h | h
@@ -118,14 +116,8 @@ lemma Lm_le {l u i j : ℝ} (hi : i ≤ u) (hj : l ≤ j) (hj' : j ≤ u) {p : �
   exact mul_le_mul h1 h2 (rpow_nonneg p2.le _) (rpow_nonneg a0.le _)
 
 lemma Lwt_nn {q p : ℝ × ℝ} (hp : p ∈ LS) : 0 ≤ Lwt q p := by
-  obtain ⟨a0, a1, b0⟩ := hp
-  have p2 : 0 < p.2 := lt_trans (by linarith) b0
-  unfold Lwt
-  have := rpow_nonneg a0.le (-q.1)
-  have := rpow_nonneg a0.le (-q.2)
-  have := rpow_nonneg p2.le (-1 - q.1)
-  have := rpow_nonneg p2.le (-1 - q.2)
-  positivity
+  obtain ⟨p1, p2⟩ := LS_pos hp
+  unfold Lwt; positivity
 
 lemma Lwt_le {l u : ℝ} {q p : ℝ × ℝ} (h1 : l ≤ q.1) (h1' : q.1 ≤ u) (h2 : l ≤ q.2) (h2' : q.2 ≤ u)
     (hp : p ∈ LS) : Lwt q p ≤ Lmaj l u p := by
@@ -134,6 +126,10 @@ lemma Lwt_le {l u : ℝ} {q p : ℝ × ℝ} (h1 : l ≤ q.1) (h1' : q.1 ≤ u) (
   unfold Lmaj
   show Lm q.1 q.2 p + Lm q.2 q.1 p ≤ _
   linarith
+
+lemma Lwt_int {q : ℝ × ℝ} (h : 0 < q.2 ∧ q.2 ≤ q.1 ∧ q.1 + q.2 < 1) : IntegrableOn (Lwt q) LS := by
+  obtain ⟨b0, ba, s⟩ := h
+  exact (Lm_int (by linarith) (by linarith) b0 (by linarith)).add (Lm_int b0.le (by linarith) (by linarith) (by linarith))
 
 /-- dominated convergence for `B` with moving exponents, function and base point -/
 lemma LB_tendsto {l u C : ℝ} (l0 : 0 < l) (lu : l ≤ u) (u1 : u < 1) {q : ℕ → ℝ × ℝ} {Q : ℝ × ℝ}
@@ -156,8 +152,7 @@ lemma LB_tendsto {l u C : ℝ} (l0 : 0 < l) (lu : l ≤ u) (u1 : u < 1) {q : ℕ
     exact mul_le_mul le (mul_le_mul (bf n _) (bf n _) (norm_nonneg _) C0)
       (mul_nonneg (norm_nonneg _) (norm_nonneg _)) (w.trans le)
   · refine (ae_restrict_iff' LS_meas).2 (ae_of_all _ fun p hp => ?_)
-    have p1 : 0 < p.1 := hp.1
-    have p2 : 0 < p.2 := lt_trans (by linarith [hp.2.1]) hp.2.2
+    obtain ⟨p1, p2⟩ := LS_pos hp
     refine Tendsto.mul ?_ ((tf _).mul (tf _))
     have e1 : Tendsto (fun n => (q n).1) atTop (𝓝 Q.1) := (continuous_fst.tendsto Q).comp tq
     have e2 : Tendsto (fun n => (q n).2) atTop (𝓝 Q.2) := (continuous_snd.tendsto Q).comp tq
@@ -167,30 +162,20 @@ lemma LB_tendsto {l u C : ℝ} (l0 : 0 < l) (lu : l ≤ u) (u1 : u < 1) {q : ℕ
       ((tendsto_const_nhds.rpow e2.neg (Or.inl p1.ne')).mul
       (tendsto_const_nhds.rpow (tendsto_const_nhds.sub e1) (Or.inl p2.ne')))
 
-lemma LB_one_pos {q : ℝ × ℝ} (h : 0 < q.2 ∧ q.2 < q.1 ∧ q.1 + q.2 < 1) : 0 < LB q (fun _ => 1) 0 := by
-  obtain ⟨b0, ba, s⟩ := h
-  have a0 : 0 < q.1 := b0.trans ba
-  have a1 : q.1 < 1 := by linarith
-  have b1 : q.2 < 1 := by linarith
-  have i : IntegrableOn (Lwt q) LS :=
-    (Lm_int a0.le a1 b0 b1).add (Lm_int b0.le b1 a0 a1)
-  unfold LB
-  simp only [mul_one]
-  have pos : ∀ p ∈ LS, 0 < Lwt q p := by
-    rintro p ⟨p0, p1, p2'⟩
-    have p2 : 0 < p.2 := lt_trans (by linarith) p2'
+lemma LB_one_pos {q : ℝ × ℝ} (h : 0 < q.2 ∧ q.2 ≤ q.1 ∧ q.1 + q.2 < 1) : 0 < LB q (fun _ => 1) 0 := by
+  simp only [LB, mul_one]
+  have pos : ∀ p ∈ LS, 0 < Lwt q p := fun p hp => by
+    obtain ⟨p1, p2⟩ := LS_pos hp
     unfold Lwt; positivity
-  rw [setIntegral_pos_iff_support_of_nonneg_ae
-    ((ae_restrict_iff' LS_meas).2 (ae_of_all _ fun p hp => (pos p hp).le)) i]
-  have sub : Ioo (0:ℝ) 1 ×ˢ Ioi (1:ℝ) ⊆ Function.support (Lwt q) ∩ LS := by
-    rintro p ⟨⟨p0, p1⟩, p2⟩
-    have m : p ∈ LS := ⟨p0, p1, lt_trans (by linarith) p2⟩
+  rw [setIntegral_pos_iff_support_of_nonneg_ae (ae_restrict_of_forall_mem LS_meas fun p hp => (pos p hp).le) (Lwt_int h)]
+  have sub : Ioo (0:ℝ) 1 ×ˢ Ioi (1:ℝ) ⊆ Function.support (Lwt q) ∩ LS := fun p hp => by
+    have m : p ∈ LS := ⟨hp.1.1, hp.1.2, (sub_lt_self 1 hp.1.1).trans hp.2⟩
     exact ⟨(pos p m).ne', m⟩
   refine lt_of_lt_of_le ?_ (measure_mono sub)
   rw [Measure.volume_eq_prod, Measure.prod_prod]
   simp
 
-lemma Lc_pos {q : ℝ × ℝ} (h : 0 < q.2 ∧ q.2 < q.1 ∧ q.1 + q.2 < 1) : 0 < Lc q :=
+lemma Lc_pos {q : ℝ × ℝ} (h : 0 < q.2 ∧ q.2 ≤ q.1 ∧ q.1 + q.2 < 1) : 0 < Lc q :=
   inv_pos.2 (LB_one_pos h)
 
 end

@@ -1,4 +1,4 @@
-import Pos.Adm
+import Pos.Pass4
 /-! C1, the facts about a whole profile: the tangent ceilings for `q`, `w' ≤ w`, and (W). -/
 open MeasureTheory Set Filter Topology Real Bio.smoluchowski_self_similar_uniqueness
 namespace Smol1
@@ -191,101 +191,6 @@ theorem ceil_tan {a b c0 c1 : ℝ} {φ : ℝ → ℝ} (hb : 0 < b) (hab : b < a)
   rw [ad_Qp, div_le_iff₀ (rpow_pos_of_pos (exp_pos _) _)]
   exact this
 
-/-- `w' ≤ w` -/
-theorem slope_le {a b : ℝ} {φ : ℝ → ℝ} (hb : 0 < b) (hab : b < a) (hs : a + b < 1) (p : Pr a b φ) (t : ℝ) :
-    ∃ w', HasDerivAt (sl b (dens φ)) w' t ∧ w' ≤ sl b (dens φ) t := by
-  have P := p.wp
-  have := P.sfin
-  set ν := dens φ with hν
-  have i1 : HasMom ν (1 + b) := ad_mom hb hab hs P (by linarith) (by linarith)
-  have i2 : HasMom ν (2 + b) := ad_mom hb hab hs P (by linarith) (by linarith)
-  set G : ℝ → ℝ := fun t => Tr ν b (exp t) with hG
-  set H : ℝ → ℝ := fun t => exp t * Tm ν (1 + b) (exp t) with hH
-  have G0 : ∀ t, 0 < G t := fun t => by
-    have := (adm hb hab hs p t).Q0
-    rw [← hν, ad_Qp] at this
-    exact (div_pos_iff_of_pos_right (rpow_pos_of_pos (exp_pos _) _)).1 this
-  have esl : sl b ν = fun t => 1 - H t / G t := funext fun t => by rw [ad_sl]
-  have s0 := exp_pos t
-  have dH : HasDerivAt H (H t - exp t ^ 2 * Tm ν (2 + b) (exp t)) t := by
-    have d := (Tm_deriv P.pos s0 i1 (by rw [show 1 + b + 1 = 2 + b by ring]; exact i2)).comp t (Real.hasDerivAt_exp t)
-    refine ((Real.hasDerivAt_exp t).mul d).congr_deriv ?_
-    rw [show 1 + b + 1 = 2 + b by ring]; simp only [hH, Function.comp]; ring
-  have dG : HasDerivAt G (H t) t := by
-    have d := (tr_deriv P.pos s0 i1).comp t (Real.hasDerivAt_exp t)
-    refine d.congr_deriv ?_
-    change Tm ν (1 + b) (exp t) * exp t = H t
-    simp only [hH]; ring
-  have g0 := G0 t
-  refine ⟨(exp t ^ 2 * Tm ν (2 + b) (exp t) * G t - H t * G t + H t ^ 2) / G t ^ 2, ?_, ?_⟩
-  · rw [esl]
-    refine ((dH.div dG g0.ne').const_sub 1).congr_deriv ?_
-    ring
-  have iG : Integrable (fun x => k0 (exp t * x) * x ^ b) ν := Tr_int P.pos s0 i1
-  have iH : Integrable (fun x => x ^ (1 + b) * exp (-(exp t * x))) ν := exp_int P.pos s0.le i1
-  have iE : Integrable (fun x => x ^ (2 + b) * exp (-(exp t * x))) ν := exp_int P.pos s0.le i2
-  have p1 : ∀ x : ℝ, 0 < x → x ^ (1 + b) = x * x ^ b := fun x x0 => by rw [rpow_add x0, rpow_one]
-  have p2 : ∀ x : ℝ, 0 < x → x ^ (2 + b) = x ^ 2 * x ^ b := fun x x0 => by rw [rpow_add x0, rpow_two]
-  set F := G t - H t with hF
-  have iF : Integrable (fun x => ed (exp t * x) * x ^ b) ν ∧ ∫ x, ed (exp t * x) * x ^ b ∂ν = F := by
-    have e : (fun x => ed (exp t * x) * x ^ b) =ᵐ[ν]
-        fun x => k0 (exp t * x) * x ^ b - exp t * (x ^ (1 + b) * exp (-(exp t * x))) := P.pos.mono fun x hx => by
-      simp only [ed, k0, p1 x hx]; ring
-    have i := iG.sub (iH.const_mul (exp t))
-    refine ⟨i.congr e.symm, ?_⟩
-    rw [integral_congr_ae e, integral_sub iG (iH.const_mul _), integral_const_mul]
-    rfl
-  set lam := F / G t with hlam
-  have key : ∫ x, exp t ^ 2 * (x ^ (2 + b) * exp (-(exp t * x))) ∂ν
-      ≤ ∫ x, ((2 - 2 * lam) * (ed (exp t * x) * x ^ b) + lam ^ 2 * (k0 (exp t * x) * x ^ b)) ∂ν := by
-    refine integral_mono_ae (iE.const_mul _) ((iF.1.const_mul _).add (iG.const_mul _)) (P.pos.mono fun x hx => ?_)
-    simp only
-    have r0 : 0 < exp t * x := mul_pos s0 hx
-    set r := exp t * x with hr
-    have k := ad_k0_pos r0
-    have sh : r ^ 2 * exp (-r) ≤ k0 r ^ 2 := by
-      have a := Real.self_le_sinh_iff.2 (show 0 ≤ r / 2 by positivity)
-      rw [Real.sinh_eq] at a
-      have e1 : (exp (r/2) - exp (-(r/2))) * exp (-(r/2)) = k0 r := by
-        rw [sub_mul, ← exp_add, ← exp_add, add_neg_cancel, exp_zero, show -(r/2) + -(r/2) = -r by ring]
-        rfl
-      have e2 : exp (-r) = exp (-(r/2)) ^ 2 := by rw [sq, ← exp_add]; ring_nf
-      have m := mul_le_mul_of_nonneg_right (show r ≤ exp (r/2) - exp (-(r/2)) by linarith) (exp_pos (-(r/2))).le
-      rw [e1] at m
-      rw [e2, ← mul_pow]
-      exact pow_le_pow_left₀ (mul_nonneg r0.le (exp_pos _).le) m 2
-    have eed : ed r = k0 r - r * exp (-r) := by simp only [ed, k0]; ring
-    have pt : r ^ 2 * exp (-r) ≤ (2 - 2 * lam) * ed r + lam ^ 2 * k0 r := by
-      refine le_of_mul_le_mul_left ?_ k
-      have m := mul_le_mul_of_nonneg_right sh (show 0 ≤ k0 r - r^2 * 0 by nlinarith [k.le])
-      have h1 : k0 r * (r ^ 2 * exp (-r)) ≤ ed r * (2 * k0 r - ed r) := by
-        have e0 : exp (-r) = 1 - k0 r := by simp only [k0]; ring
-        rw [eed]
-        have q := mul_le_mul_of_nonneg_right sh (show 0 ≤ exp (-r) from (exp_pos _).le)
-        rw [e0] at q sh ⊢
-        nlinarith
-      nlinarith [sq_nonneg (ed r - lam * k0 r)]
-    have e3 : exp t ^ 2 * (x ^ (2 + b) * exp (-r)) = (r ^ 2 * exp (-r)) * x ^ b := by
-      rw [p2 x hx, hr]; ring
-    rw [e3]
-    refine (mul_le_mul_of_nonneg_right pt (rpow_pos_of_pos hx b).le).trans_eq ?_
-    ring
-  rw [integral_add (iF.1.const_mul _) (iG.const_mul _), integral_const_mul, integral_const_mul,
-    integral_const_mul, iF.2] at key
-  have eG : ∫ x, k0 (exp t * x) * x ^ b ∂ν = G t := rfl
-  have eE : ∫ x, x ^ (2 + b) * exp (-(exp t * x)) ∂ν = Tm ν (2 + b) (exp t) := rfl
-  rw [eG, eE] at key
-  rw [esl]
-  have e4 : (2 - 2 * lam) * F + lam ^ 2 * G t = (2 * F * G t - F ^ 2) / G t := by
-    rw [hlam]; field_simp; ring
-  rw [e4, le_div_iff₀ g0] at key
-  have e5 : 1 - H t / G t = F / G t := by rw [hF]; field_simp
-  show _ ≤ 1 - H t / G t
-  rw [e5, div_le_div_iff₀ (by positivity) g0]
-  have := mul_le_mul_of_nonneg_right (show exp t ^ 2 * Tm ν (2 + b) (exp t) * G t - H t * G t + H t ^ 2 ≤ F * G t by
-    rw [hF] at key ⊢; nlinarith) g0.le
-  refine this.trans_eq (by ring)
-
 /-- (W) -/
 theorem slope_W {a b Z : ℝ} {φ : ℝ → ℝ} (hb : 0 < b) (hab : b < a) (hs : a + b < 1) (p : Pr a b φ)
     (hZ : ∀ s, Qp a b (dens φ) s ≤ Z) (t : ℝ) :
@@ -297,7 +202,8 @@ theorem slope_W {a b Z : ℝ} {φ : ℝ → ℝ} (hb : 0 < b) (hab : b < a) (hs 
   have w0 : ∀ s, 0 < w s := fun s => (adm hb hab hs p s).w0
   have q0 : ∀ s, 0 < q s := fun s => (adm hb hab hs p s).Q0
   have Z0 : 0 < Z := (q0 0).trans_le (hZ 0)
-  have dw := fun s => slope_le hb hab hs p s
+  have dw : ∀ s, ∃ w', HasDerivAt w w' s ∧ w' ≤ w s := fun s =>
+    ⟨_, (ps_du hb hab hs p s).2, (ps_J hb hab hs p s).2.trans (by rw [← hw]; linarith [sq_nonneg (w s)])⟩
   have anti : Antitone fun s => w s * exp (-s) := by
     have d : ∀ s, ∃ d, HasDerivAt (fun s => w s * exp (-s)) d s ∧ d ≤ 0 := fun s => by
       obtain ⟨w', d, le⟩ := dw s

@@ -1,6 +1,4 @@
 import Pos.Region
-import Pos.Input
-import Pos.Prim
 /-! PRIMITIVE-LEMMA for a pair of profiles, and the pair form of the future-only test. -/
 open MeasureTheory Set Filter Topology Real Bio.smoluchowski_self_similar_uniqueness
 open scoped ENNReal
@@ -517,22 +515,6 @@ theorem prim_pair {a b : ℝ} {φ ψ : ℝ → ℝ} (hb : 0 < b) (hab : b < a) (
   rw [Ee b (Or.inr rfl), exp_log s0, ← mul_sub] at h
   exact sub_eq_zero.1 ((mul_eq_zero.1 h).resolve_left (exp_pos _).ne')
 
-lemma pair_KC_short {j τ δ : ℝ} (j0 : 0 < j) (j1 : j < 1) (τ0 : 0 ≤ τ) (τ1 : τ < 1) (δ0 : 0 < δ) {M H Y Y' K : ℝ → ℝ}
-    (M0 : ∀ t, 0 < M t) (dM : ∀ t, HasDerivAt M (M t * H t) t) (dY : ∀ t, HasDerivAt Y (Y' t) t)
-    (g : ∀ t, |τ + H t / 2| ≤ 1 - δ) (i1 : Integrable fun t => M t * Y t ^ 2) (i2 : Integrable fun t => M t * Y' t ^ 2)
-    (k : KC j τ H K) : ShortLB j τ M K Y ∧
-      Integrable fun t => M t * Y t * ∑' i : ℕ, hc j (i + 1) * (Y t - (i + 1 + τ) * Rf (i + 1 + τ) Y t) := by
-  have g1 : ∀ t, δ ≤ 1 - τ - H t / 2 := fun t => by linarith [(abs_le.1 (g t)).2]
-  have g2 : ∀ t, δ ≤ 1 + τ + H t / 2 := fun t => by linarith [(abs_le.1 (g t)).1]
-  refine ⟨?_, short_int j0 j1 τ0 τ1 δ0 M0 dM dY g1 g2 i1 i2⟩
-  rcases k with k | ⟨ξ, η, θ, d, ξ0, η0, d0, det, k⟩
-  · rw [show K = _ from funext k]
-    exact short_basic j0 j1 τ0 τ1 δ0 M0 dM dY g1 g2 i1 i2
-  · rw [show K = _ from funext k]
-    exact short_paired j0 j1 τ0 τ1 ξ0 η0 (lt_min δ0 d0) M0 dM dY
-      (fun t => (min_le_left _ _).trans (g1 t)) (fun t => (min_le_left _ _).trans (g2 t))
-      (fun t => (min_le_right _ _).trans (det t)) i1 i2
-
 /-- the future-only test kills the primitive (body of `inj_future`) -/
 theorem pair_future {a b : ℝ} (hb : 0 < b) (hab : b < a) (hs : a + b < 1) {P Q u w Y : ℝ → ℝ} {CY : ℝ}
     (Ppos : ∀ t, 0 < P t) (Qpos : ∀ t, 0 < Q t) (P1 : ∀ t, P t ≤ 1) (Q1 : ∀ t, Q t ≤ 1)
@@ -540,181 +522,11 @@ theorem pair_future {a b : ℝ} (hb : 0 < b) (hab : b < a) (hs : a + b < 1) {P Q
     (bY : ∀ t, |Y t| ≤ CY * min (exp ((1 - b) * t)) (exp (-((1 - a) * t))))
     (bY' : ∀ t, |PrimRHS a b P Q Y t| ≤ CY * min (exp ((1 - b) * t)) (exp (-((1 - a) * t))))
     (dY : ∀ t, HasDerivAt Y (PrimRHS a b P Q Y t) t) (D : Mult a b P Q u w) : Y = 0 := by
-  have d0 : 0 < a - b := by linarith
-  have a0 : 0 < a := by linarith
-  have a1 : a < 1 := by linarith
-  have b1 : b < 1 := by linarith
-  have m0 : 0 < 1 - b := by linarith
-  have n0 : 0 < 1 - a := by linarith
-  have cP : Continuous P := continuous_iff_continuousAt.2 fun t => (dP t).continuousAt
-  have cQ : Continuous Q := continuous_iff_continuousAt.2 fun t => (dQ t).continuousAt
-  have cY : Continuous Y := continuous_iff_continuousAt.2 fun t => (dY t).continuousAt
-  have CY0 : 0 ≤ CY := by
-    have := (abs_nonneg _).trans (bY 0); simpa using this
-  -- the weight
-  set W : ℝ → ℝ := fun t => exp (∫ s in (0:ℝ)..t, D.W' s) with hW
-  have W0 : ∀ t, 0 < W t := fun t => exp_pos _
-  have dW : ∀ t, HasDerivAt W (W t * D.W' t) t := fun t =>
-    (D.cW.integral_hasStrictDerivAt 0 t).hasDerivAt.exp
-  have cWW : Continuous W := continuous_iff_continuousAt.2 fun t => (dW t).continuousAt
-  have WL : ∀ t ≤ 0, W t ≤ exp ((D.ε - 2 * (1 - b)) * t) := fun t ht => by
-    refine exp_le_exp.2 ?_
-    have := intervalIntegral.integral_mono_on (μ := volume) ht (_root_.intervalIntegrable_const (c := D.ε - 2 * (1 - b)))
-      (D.cW.intervalIntegrable _ _) fun x _ => D.Wlo x
-    rw [intervalIntegral.integral_symm]
-    simp only [intervalIntegral.integral_const, smul_eq_mul] at this
-    linarith
-  have WR : ∀ t, 0 ≤ t → W t ≤ exp ((2 * (1 - a) - D.ε) * t) := fun t ht => by
-    refine exp_le_exp.2 ?_
-    have := intervalIntegral.integral_mono_on (μ := volume) ht (D.cW.intervalIntegrable _ _)
-      (_root_.intervalIntegrable_const (c := 2 * (1 - a) - D.ε)) fun x _ => D.Whi x
-    simp only [intervalIntegral.integral_const, smul_eq_mul] at this
-    linarith
-  have EL : ∀ t : ℝ, t ≤ 0 → min (exp ((1 - b) * t)) (exp (-((1 - a) * t))) ≤ exp ((1 - b) * t) := fun t _ => min_le_left _ _
-  -- square integrability against the two weights
-  have sq : ∀ (R F : ℝ → ℝ), Continuous R → (∀ t, 0 < R t) → (∀ t, R t ≤ 1) → AEStronglyMeasurable F volume →
-      (∀ t, |F t| ≤ CY * min (exp ((1 - b) * t)) (exp (-((1 - a) * t)))) → Integrable fun t => W t * R t * F t ^ 2 := by
-    intro R F cR R0 R1 mF bF
-    refine int_exp2 (((cWW.mul cR).aestronglyMeasurable).mul (mF.pow 2)) (K := CY^2) D.ε0 ?_ ?_
-    all_goals
-      intro t ht
-      rw [abs_of_nonneg (mul_nonneg (mul_nonneg (W0 t).le (R0 t).le) (sq_nonneg _))]
-    · have h1 : F t ^ 2 ≤ (CY * exp ((1 - b) * t)) ^ 2 := by
-        rw [← sq_abs]
-        exact pow_le_pow_left₀ (abs_nonneg _) ((bF t).trans (mul_le_mul_of_nonneg_left (min_le_left _ _) CY0)) 2
-      have h2 : W t * R t ≤ exp ((D.ε - 2 * (1 - b)) * t) :=
-        (mul_le_of_le_one_right (W0 t).le (R1 t)).trans (WL t ht)
-      refine (mul_le_mul h2 h1 (sq_nonneg _) (exp_pos _).le).trans_eq ?_
-      rw [mul_pow, ← exp_nat_mul, mul_left_comm, ← exp_add]; push_cast; ring_nf
-    · have h1 : F t ^ 2 ≤ (CY * exp (-((1 - a) * t))) ^ 2 := by
-        rw [← sq_abs]
-        exact pow_le_pow_left₀ (abs_nonneg _) ((bF t).trans (mul_le_mul_of_nonneg_left (min_le_right _ _) CY0)) 2
-      have h2 : W t * R t ≤ exp ((2 * (1 - a) - D.ε) * t) :=
-        (mul_le_of_le_one_right (W0 t).le (R1 t)).trans (WR t ht)
-      refine (mul_le_mul h2 h1 (sq_nonneg _) (exp_pos _).le).trans_eq ?_
-      rw [mul_pow, ← exp_nat_mul, mul_left_comm, ← exp_add]; push_cast; ring_nf
-  have mY' : AEStronglyMeasurable (PrimRHS a b P Q Y) volume := by
-    rw [show PrimRHS a b P Q Y = deriv Y from funext fun t => ((dY t).deriv).symm]
-    exact (measurable_deriv Y).aestronglyMeasurable
-  -- the two short channels
-  have dMa : ∀ t, HasDerivAt (fun t => W t * Q t) (W t * Q t * (D.W' t + (1 - a - w t))) t := fun t =>
-    ((dW t).mul (dQ t)).congr_deriv (by ring)
-  have dMb : ∀ t, HasDerivAt (fun t => W t * P t) (W t * P t * (D.W' t + (1 - b - u t))) t := fun t =>
-    ((dW t).mul (dP t)).congr_deriv (by
-      ring)
-  have ga : ∀ t, |(a - b) + (D.W' t + (1 - a - w t)) / 2| ≤ 1 - D.δ := D.ga
-  have gb : ∀ t, |0 + (D.W' t + (1 - b - u t)) / 2| ≤ 1 - D.δ := fun t => by rw [zero_add]; exact D.gb t
-  have ca := pair_KC_short (j := a) (τ := a - b) a0 a1 d0.le (by linarith) D.δ0 (fun t => mul_pos (W0 t) (Qpos t)) dMa dY ga
-    (sq Q Y cQ Qpos Q1 cY.aestronglyMeasurable bY) (sq Q _ cQ Qpos Q1 mY' bY') D.Ha
-  have cb := pair_KC_short (j := b) (τ := 0) hb b1 le_rfl one_pos D.δ0 (fun t => mul_pos (W0 t) (Ppos t)) dMb dY gb
-    (sq P Y cP Ppos P1 cY.aestronglyMeasurable bY) (sq P _ cP Ppos P1 mY' bY') D.Hb
-  obtain ⟨Ca, hCa⟩ := KC_bd a0 a1 d0.le (by linarith) D.δ0 ga D.Ha
-  obtain ⟨Cb, hCb⟩ := KC_bd hb b1 le_rfl one_pos D.δ0 gb D.Hb
-  have mu : Measurable u := by
-    have e : u = fun t => 1 - b - deriv P t / P t := funext fun t => by
-      rw [(dP t).deriv, mul_div_cancel_left₀ _ (Ppos t).ne']; ring
-    rw [e]; exact ((measurable_deriv P).div cP.measurable).const_sub _
   have mw : Measurable w := by
-    have e : w = fun t => 1 - a - deriv Q t / Q t := funext fun t => by
-      rw [(dQ t).deriv, mul_div_cancel_left₀ _ (Qpos t).ne']; ring
-    rw [e]; exact ((measurable_deriv Q).div cQ.measurable).const_sub _
-  have mKa := KC_meas a0 a1 d0.le (by linarith) D.δ0 (h := fun t => D.W' t + (1 - a - w t))
-    (D.cW.measurable.add (mw.const_sub _)) ga D.Ha
-  have mKb := KC_meas hb b1 le_rfl one_pos D.δ0 (h := fun t => D.W' t + (1 - b - u t))
-    (D.cW.measurable.add (mu.const_sub _)) gb D.Hb
-  -- boundary terms
-  set F : ℝ → ℝ := fun t => W t * D.r t ^ 2 * Rf (a - b) Y t ^ 2 with hF
-  have bY2 : ∀ t, |Y t| ≤ CY * exp (-((1 - a) * t)) := fun t =>
-    (bY t).trans (mul_le_mul_of_nonneg_left (min_le_right _ _) CY0)
-  have bY1 : ∀ t, |Y t| ≤ CY * exp ((1 - b) * t) := fun t =>
-    (bY t).trans (mul_le_mul_of_nonneg_left (min_le_left _ _) CY0)
-  set f : ℝ → ℝ := fun x => exp (-((a - b) * x)) * Y x with hf
-  have If : Integrable f := by
-    refine int_exp2 (by fun_prop) (K := CY) (ε := 1 - a) n0 (fun t ht => ?_) (fun t ht => ?_)
-    all_goals rw [hf]; simp only; rw [abs_mul, abs_of_pos (exp_pos _)]
-    · refine (mul_le_mul_of_nonneg_left (bY1 t) (exp_pos _).le).trans_eq ?_
-      rw [mul_left_comm, ← exp_add]; ring_nf
-    · refine (mul_le_mul_of_nonneg_left (bY2 t) (exp_pos _).le).trans ?_
-      rw [mul_left_comm, ← exp_add]
-      refine mul_le_mul_of_nonneg_left (exp_le_exp.2 ?_) CY0
-      nlinarith [mul_nonneg d0.le ht]
-  have eR : ∀ t, Rf (a - b) Y t = exp ((a - b) * t) * ∫ x in Ioi t, f x := fun t => by
-    have h := (measurePreserving_add_right volume t).setIntegral_preimage_emb (measurableEmbedding_addRight t) f (Ioi t)
-    rw [show (fun x => x + t) ⁻¹' Ioi t = Ioi 0 by ext x; simp] at h
-    rw [← h, Rf, ← integral_const_mul]
-    refine integral_congr_ae (ae_of_all _ fun y => ?_)
-    simp only [hf]
-    rw [← mul_assoc, ← exp_add]; ring_nf
-  have tI : Tendsto (fun t => ∫ x in Ioi t, f x) atBot (𝓝 (∫ x, f x)) := by
-    have h := intervalIntegral_tendsto_integral_Ioi (μ := volume) (f := f) 0 If.integrableOn tendsto_id
-    have h2 : Tendsto (fun t => (∫ x in (t:ℝ)..0, f x) + ∫ x in Ioi 0, f x) atBot
-        (𝓝 ((∫ x in Iic 0, f x) + ∫ x in Ioi 0, f x)) :=
-      (intervalIntegral_tendsto_integral_Iic (μ := volume) (f := f) 0 If.integrableOn tendsto_id).add_const _
-    rw [intervalIntegral.integral_Iic_add_Ioi If.integrableOn If.integrableOn] at h2
-    refine h2.congr fun t => ?_
-    exact intervalIntegral.integral_interval_add_Ioi If.integrableOn If.integrableOn
-  have lim : ∃ l, Tendsto F atBot (𝓝 l) := by
-    set G : ℝ → ℝ := fun t => W t * D.r t ^ 2 * exp (2 * (a - b) * t) with hG
-    have dG : ∀ t, HasDerivAt G (G t * (2 * (a - b) + D.W' t + 2 * D.r' t)) t := fun t => by
-      have := ((dW t).mul ((D.dr t).pow 2)).mul (((hasDerivAt_id t).const_mul (2 * (a - b))).exp)
-      refine this.congr_deriv ?_
-      simp only [hG, id, Pi.mul_apply, Pi.pow_apply]; push_cast; ring
-    have G0 : ∀ t, 0 ≤ G t := fun t => by
-      have := (W0 t).le; simp only [hG]; positivity
-    have mono : Monotone G := monotone_of_deriv_nonneg (fun t => (dG t).differentiableAt) fun t => by
-      rw [(dG t).deriv]; exact mul_nonneg (G0 t) (D.J0 t).le
-    have hb' : BddBelow (range G) := ⟨0, by rintro _ ⟨t, rfl⟩; exact G0 t⟩
-    refine ⟨_, ((tendsto_atBot_ciInf mono hb').mul (tI.pow 2)).congr fun t => ?_⟩
-    simp only [hF, hG, eR]
-    have : exp (2 * (a - b) * t) = exp ((a - b) * t) ^ 2 := by
-      rw [← exp_nat_mul]; push_cast; ring_nf
-    rw [this]; ring
-  have limR : Tendsto F atTop (𝓝 0) := by
-    have c0 : 0 ≤ D.C := (D.r0 0).1.le.trans (D.r0 0).2
-    have hn : 0 < 1 - a + (a - b) := by linarith
-    have bR : ∀ t, 0 ≤ t → |Rf (a - b) Y t| ≤ CY * exp (-((1 - a) * t)) / (1 - a + (a - b)) := fun t _ => by
-      have I : IntegrableOn (fun y => CY * exp (-((1 - a) * t)) * exp (-(1 - a + (a - b)) * y)) (Ioi 0) :=
-        (integrableOn_exp_mul_Ioi (neg_lt_zero.2 hn) 0).const_mul _
-      have := norm_integral_le_of_norm_le I (f := fun y => exp (-((a - b) * y)) * Y (t + y)) (ae_of_all _ fun y => by
-        rw [Real.norm_eq_abs, abs_mul, abs_of_pos (exp_pos _)]
-        refine (mul_le_mul_of_nonneg_left (bY2 _) (exp_pos _).le).trans_eq ?_
-        rw [mul_left_comm, mul_assoc, ← exp_add, ← exp_add]; ring_nf)
-      rw [integral_const_mul, integral_exp_mul_Ioi (neg_lt_zero.2 hn) 0] at this
-      rw [Real.norm_eq_abs] at this
-      refine this.trans_eq ?_
-      rw [mul_zero, exp_zero, neg_div_neg_eq, mul_one_div]
-    have key : ∀ t, 0 ≤ t → F t ≤ D.C ^ 2 * (CY / (1 - a + (a - b))) ^ 2 * exp (-(D.ε * t)) := fun t ht => by
-      have h1 : Rf (a - b) Y t ^ 2 ≤ (CY / (1 - a + (a - b)) * exp (-((1 - a) * t))) ^ 2 := by
-        rw [← sq_abs]
-        exact pow_le_pow_left₀ (abs_nonneg _) ((bR t ht).trans_eq (by ring)) 2
-      have h2 : D.r t ^ 2 ≤ D.C ^ 2 := pow_le_pow_left₀ (D.r0 t).1.le (D.r0 t).2 2
-      refine (mul_le_mul (mul_le_mul (WR t ht) h2 (sq_nonneg _) (exp_pos _).le) h1 (sq_nonneg _)
-        (mul_nonneg (exp_pos _).le (sq_nonneg _))).trans_eq ?_
-      have : exp (-(D.ε * t)) = exp ((2 * (1 - a) - D.ε) * t) * exp (-((1 - a) * t)) ^ 2 := by
-        rw [← exp_nat_mul, ← exp_add]; push_cast; ring_nf
-      rw [this]; ring
-    refine squeeze_zero' (Eventually.of_forall fun t => ?_) ((eventually_ge_atTop 0).mono key) ?_
-    · have := (W0 t).le; simp only [hF]; positivity
-    have := (tendsto_exp_neg_atTop_nhds_zero.comp (tendsto_id.const_mul_atTop D.ε0)).const_mul
-      (D.C ^ 2 * (CY / (1 - a + (a - b))) ^ 2)
-    simpa using this
-  -- assemble
-  set K := max (max (max D.C CY) (max Ca Cb)) (max (max 1 (4 : ℝ)) (2 * (1 - b) + 2 * (1 - a))) with hK
-  have k1 : D.C ≤ K := le_trans (le_max_left _ _) (le_trans (le_max_left _ _) (le_max_left _ _))
-  have k2 : CY ≤ K := le_trans (le_max_right _ _) (le_trans (le_max_left _ _) (le_max_left _ _))
-  have k3 : Ca ≤ K := le_trans (le_max_left _ _) (le_trans (le_max_right _ _) (le_max_left _ _))
-  have k4 : Cb ≤ K := le_trans (le_max_right _ _) (le_trans (le_max_right _ _) (le_max_left _ _))
-  have k5 : 1 ≤ K := le_trans (le_max_left _ _) (le_trans (le_max_left _ _) (le_max_right _ _))
-  have k6 : 2 * (1 - b) + 2 * (1 - a) ≤ K := le_trans (le_max_right _ _) (le_max_right _ _)
-  have K0 : 0 ≤ K := zero_le_one.trans k5
-  refine prim_future hb hab hs (W := W) (W' := D.W') (r := D.r) (r' := D.r') (Ka := D.Ka) (Kb := D.Kb) (C := K)
-    (ε := D.ε) D.ε0 (fun t => ⟨Ppos t, (P1 t).trans k5, Qpos t, (Q1 t).trans k5⟩) cP cQ dY
-    (fun t => (bY t).trans (mul_le_mul_of_nonneg_right k2 (le_min (exp_pos _).le (exp_pos _).le)))
-    W0 dW (fun t => ?_) (fun t ht => (WL t ht).trans (le_mul_of_one_le_left (exp_pos _).le k5))
-    (fun t ht => (WR t ht).trans (le_mul_of_one_le_left (exp_pos _).le k5))
-    (fun t => ⟨(D.r0 t).1, (D.r0 t).2.trans k1⟩) D.dr (fun t => (D.br t).trans k1) lim limR ca.1 cb.1 ca.2
-    (by simpa only [add_zero] using cb.2) (fun t => ⟨(hCa t).trans k3, (hCb t).trans k4⟩) mKa mKb D.J0 D.sign
-  have := D.Wlo t; have := D.Whi t; have := D.ε0
-  rw [abs_le]; constructor <;> linarith
+    have cQ : Continuous Q := continuous_iff_continuousAt.2 fun t => (dQ t).continuousAt
+    rw [show w = fun t => 1 - a - deriv Q t / Q t from funext fun t => by
+      rw [(dQ t).deriv, mul_div_cancel_left₀ _ (Qpos t).ne']; ring]
+    exact ((measurable_deriv Q).div cQ.measurable).const_sub _
+  exact fut_test hb hab.le hs Ppos Qpos P1 Q1 dP dQ bY bY' dY (D.toFut hb hab.le hs Ppos dP mw)
 end
 end Smol1

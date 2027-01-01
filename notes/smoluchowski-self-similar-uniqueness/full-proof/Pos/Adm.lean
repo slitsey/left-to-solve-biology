@@ -38,13 +38,12 @@ lemma ad_Mt1 {ν : Measure ℝ} (pos : ∀ᵐ x ∂ν, 0 < x) (t : ℝ) (i : Has
     Mt ν 1 t = exp t * Tm ν 3 (exp t) / Tm ν 2 (exp t) := by
   rw [ad_Mt pos 1 t (by norm_num; exact i), rpow_one]; norm_num
 
-theorem PQ_deriv {a b : ℝ} {φ : ℝ → ℝ} (hb : 0 < b) (hab : b < a) (hs : a + b < 1) (p : Pr a b φ) (t : ℝ) :
-    HasDerivAt (Pp a b (dens φ)) (Pp a b (dens φ) t * (1 - sl a (dens φ) t - b)) t ∧
-    HasDerivAt (Qp a b (dens φ)) (Qp a b (dens φ) t * (1 - a - sl b (dens φ) t)) t ∧
-    HasDerivAt (sl b (dens φ)) ((1 - sl b (dens φ) t) * (Pp a b (dens φ) t * Mt (dens φ) b t *
-      (1 + (1 - sl a (dens φ) t) / (1 - sl b (dens φ) t)) - sl b (dens φ) t)) t := by
-  have P := p.wp
-  have m : ∀ q, 1 ≤ q → q ≤ 3 → HasMom (dens φ) q := fun q => ad_mom hb hab hs P
+theorem PQ_deriv_le {a b : ℝ} {ν : Measure ℝ} (hb : 0 < b) (hab : b ≤ a) (hs : a + b < 1) (P : WP a b ν) (t : ℝ) :
+    HasDerivAt (Pp a b ν) (Pp a b ν t * (1 - sl a ν t - b)) t ∧
+    HasDerivAt (Qp a b ν) (Qp a b ν t * (1 - a - sl b ν t)) t ∧
+    HasDerivAt (sl b ν) ((1 - sl b ν t) * (Pp a b ν t * Mt ν b t *
+      (1 + (1 - sl a ν t) / (1 - sl b ν t)) - sl b ν t)) t := by
+  have m : ∀ q, 1 ≤ q → q ≤ 3 → HasMom ν q := fun q => moments_pos hb hab hs P
   have ia := m (1 + a) (by linarith) (by linarith)
   have ib := m (1 + b) (by linarith) (by linarith)
   have s0 := exp_pos t
@@ -59,30 +58,30 @@ theorem PQ_deriv {a b : ℝ} {φ : ℝ → ℝ} (hb : 0 < b) (hab : b < a) (hs :
   · have h := (((hasDerivAt_id t).const_mul b).neg.exp).mul dA
     refine h.congr_deriv ?_
     simp only [id, Pi.neg_apply, Function.comp]
-    rw [ad_Pp, ad_sl, ad_exp, show Td (dens φ) a (exp t) = Tm (dens φ) (1 + a) (exp t) from rfl]
+    rw [ad_Pp, ad_sl, ad_exp, show Td ν a (exp t) = Tm ν (1 + a) (exp t) from rfl]
     field_simp
     ring
   · have h := (((hasDerivAt_id t).const_mul a).neg.exp).mul dB
     refine h.congr_deriv ?_
     simp only [id, Pi.neg_apply, Function.comp]
-    rw [ad_Qp, ad_sl, ad_exp, show Td (dens φ) b (exp t) = Tm (dens φ) (1 + b) (exp t) from rfl]
+    rw [ad_Qp, ad_sl, ad_exp, show Td ν b (exp t) = Tm ν (1 + b) (exp t) from rfl]
     field_simp
     ring
   · have dT := (Tm_deriv P.pos s0 ib (m _ (by linarith) (by linarith))).comp t (hasDerivAt_exp t)
     have h := (((hasDerivAt_exp t).mul dT).div dB B0.ne').const_sub 1
     refine h.congr_deriv ?_
-    have e := ad_prod hb hab hs P s0
+    have e := ad_prod_le hb hab hs P s0
     rw [ad_Pp, ad_sl, ad_sl, ad_Mt P.pos b t (m _ (by linarith) (by linarith)),
       show 1 + b + 1 = 2 + b by ring]
     simp only [Function.comp, Pi.mul_apply]
-    rw [show Td (dens φ) b (exp t) = Tm (dens φ) (1 + b) (exp t) from rfl]
+    rw [show Td ν b (exp t) = Tm ν (1 + b) (exp t) from rfl]
     have β0 := rpow_pos_of_pos s0 b
-    generalize Tm (dens φ) (2 + b) (exp t) = U at *
-    generalize Tm (dens φ) (1 + a) (exp t) = V at *
-    generalize Tm (dens φ) (1 + b) (exp t) = W at *
-    generalize Tm (dens φ) 2 (exp t) = Z at *
-    generalize Tr (dens φ) a (exp t) = A at *
-    generalize Tr (dens φ) b (exp t) = B at *
+    generalize Tm ν (2 + b) (exp t) = U at *
+    generalize Tm ν (1 + a) (exp t) = V at *
+    generalize Tm ν (1 + b) (exp t) = W at *
+    generalize Tm ν 2 (exp t) = Z at *
+    generalize Tr ν a (exp t) = A at *
+    generalize Tr ν b (exp t) = B at *
     generalize exp t ^ b = β at *
     generalize exp t = s at *
     have eZ : Z = (V * B + W * A) / s := by rw [← e]; field_simp
@@ -91,649 +90,307 @@ theorem PQ_deriv {a b : ℝ} {φ : ℝ → ℝ} (hb : 0 < b) (hab : b < a) (hs :
     field_simp
     ring
 
-set_option maxHeartbeats 400000 in
-lemma ad_L1 {a b : ℝ} {φ : ℝ → ℝ} (hb : 0 < b) (hab : b < a) (hs : a + b < 1) (p : Pr a b φ) (t : ℝ) :
-    Qp a b (dens φ) t ≤ (6 * (1 - a)) ^ (1 - a) * a ^ a / 2 ∧ Qp a b (dens φ) t ≤ 1 / min (4 ^ a) 2 ∧
-    Qp a b (dens φ) t ≤ 1 / 2 ^ a ∧ Pp a b (dens φ) t ≤ 1 / 2 ^ b := by
-  have P := p.wp
-  have := P.sfin
-  have m : ∀ q, 1 ≤ q → q ≤ 3 → HasMom (dens φ) q := fun q => ad_mom hb hab hs P
-  have a0 : 0 < a := hb.trans hab
-  have a1 : a < 1 := by linarith
-  have b2 : b < 1 / 2 := by linarith
-  have ia := m (1 + a) (by linarith) (by linarith)
-  have ib := m (1 + b) (by linarith) (by linarith)
-  have i2 := m 2 (by norm_num) (by norm_num)
-  have i3 := m 3 (by norm_num) le_rfl
-  have s0 := exp_pos t
-  have A0 := ra_tr_pos P s0 ia
-  have B0 := ra_tr_pos P s0 ib
-  have T2 := Tm_pos P s0.le i2
-  have T3 := Tm_pos P s0.le i3
-  have T1a := Tm_pos P s0.le ia
-  have T1b := Tm_pos P s0.le ib
-  have T2a := Tm_pos P s0.le (m (2 + a) (by linarith) (by linarith))
-  have T2b := Tm_pos P s0.le (m (2 + b) (by linarith) (by linarith))
-  have prod := ad_prod hb hab hs P s0
-  have prod' := ad_prod' hb hab hs P s0
-  obtain ⟨jEa, eEa⟩ := Ej_int P.pos s0 ia
-  obtain ⟨jEb, eEb⟩ := Ej_int P.pos s0 ib
-  have Ea0 := Ej_pos P s0 ia
-  have Eb0 := Ej_pos P s0 ib
-  have slope := ad_slope P s0 hb.le hab.le ib ia
-  have Edef : ∫ x, ed (exp t * x) ∂(dens φ) = Tr (dens φ) a (exp t) * Tr (dens φ) b (exp t) :=
-    transform_eq P ia ib s0
-  have jE : Integrable (fun x => ed (exp t * x)) (dens φ) :=
-    (Ej_int P.pos s0 (p := 0) (by simpa using P.i1)).1.congr (.of_forall fun x => by simp)
-  have ceilA : ∀ K, (∀ v, 0 < v → ed v ≤ K * v ^ a * k0 v) → Tr (dens φ) b (exp t) ≤ K * exp t ^ a := by
-    intro K h
-    have c := ad_ceil hb hab hs P s0 a0.le a1.le h
-    refine le_of_mul_le_mul_left ?_ A0
-    linarith
-  have ceilB : ∀ K, (∀ v, 0 < v → ed v ≤ K * v ^ b * k0 v) → Tr (dens φ) a (exp t) ≤ K * exp t ^ b := by
-    intro K h
-    have c := ad_ceil hb hab hs P s0 hb.le (by linarith) h
-    exact le_of_mul_le_mul_right c B0
-  have hu : sl a (dens φ) t = 1 - exp t * Tm (dens φ) (1 + a) (exp t) / Tr (dens φ) a (exp t) := rfl
-  have hw : sl b (dens φ) t = 1 - exp t * Tm (dens φ) (1 + b) (exp t) / Tr (dens φ) b (exp t) := rfl
-  have uE : sl a (dens φ) t = Ej (dens φ) a (exp t) / Tr (dens φ) a (exp t) := by
-    rw [hu, eEa]; field_simp
-  have wE : sl b (dens φ) t = Ej (dens φ) b (exp t) / Tr (dens φ) b (exp t) := by
-    rw [hw, eEb]; field_simp
-  have w0 : 0 < sl b (dens φ) t := wE ▸ div_pos Eb0 B0
-  have wu : sl b (dens φ) t ≤ sl a (dens φ) t := by
-    rw [uE, wE, div_le_div_iff₀ B0 A0]; exact slope
-  have g0 : 0 < 1 - sl a (dens φ) t := by rw [hu, sub_sub_cancel]; positivity
-  have l0 : 0 < 1 - sl b (dens φ) t := by rw [hw, sub_sub_cancel]; positivity
-  have h0 : 0 < 2 - sl a (dens φ) t - sl b (dens φ) t := by linarith
-  have hM : Mt (dens φ) 1 t = exp t * Tm (dens φ) 3 (exp t) / Tm (dens φ) 2 (exp t) := ad_Mt1 P.pos t i3
-  have M0 : 0 < Mt (dens φ) 1 t := by rw [hM]; positivity
-  have hQ := ad_Qp a b (dens φ) t
-  have hP := ad_Pp a b (dens φ) t
-  have P0 : 0 < Pp a b (dens φ) t := by rw [hP]; exact div_pos A0 (rpow_pos_of_pos s0 b)
-  have Q0 : 0 < Qp a b (dens φ) t := by rw [hQ]; exact div_pos B0 (rpow_pos_of_pos s0 a)
-  have hh : 2 - sl a (dens φ) t - sl b (dens φ) t = exp t ^ 2 * Tm (dens φ) 2 (exp t) /
-      (Tr (dens φ) a (exp t) * Tr (dens φ) b (exp t)) := by
-    rw [hu, hw, eq_div_iff (by positivity)]
-    field_simp
-    linear_combination (-(exp t)) * prod
-  -- ceilings
-  have Q1 : Qp a b (dens φ) t ≤ (6 * (1 - a)) ^ (1 - a) * a ^ a / 2 := by
-    rw [hQ, div_le_iff₀ (rpow_pos_of_pos s0 a)]
-    exact ceilA _ fun v v0 => ad_ceil_K v0 a0 a1
-  have Qs : a ≤ 1 / 2 → Qp a b (dens φ) t ≤ 1 / 4 ^ a := fun h => by
-    rw [hQ, div_le_iff₀ (rpow_pos_of_pos s0 a)]
-    exact ceilA _ fun v v0 => ad_ceil_small v0 a0 h
-  have Qb : 1 / 2 ≤ a → Qp a b (dens φ) t ≤ 1 / 2 := fun h => by
-    rw [hQ, div_le_iff₀ (rpow_pos_of_pos s0 a)]
-    exact ceilA _ fun v v0 => ad_ceil_big v0 h a1
-  have Q2 : Qp a b (dens φ) t ≤ 1 / min (4 ^ a) 2 := by
-    rcases le_total a (1 / 2) with h | h
-    · refine (Qs h).trans (one_div_le_one_div_of_le ?_ (min_le_left _ _))
-      exact lt_min (by positivity) two_pos
-    · refine (Qb h).trans (one_div_le_one_div_of_le ?_ (min_le_right _ _))
-      exact lt_min (by positivity) two_pos
-  have Q3 : Qp a b (dens φ) t ≤ 1 / 2 ^ a := by
-    rcases le_total a (1 / 2) with h | h
-    · exact (Qs h).trans (one_div_le_one_div_of_le (by positivity)
-        (rpow_le_rpow (by norm_num) (by norm_num) a0.le))
-    · refine (Qb h).trans (one_div_le_one_div_of_le (by positivity) ?_)
-      conv_rhs => rw [← rpow_one (2:ℝ)]
-      exact rpow_le_rpow_of_exponent_le (by norm_num) a1.le
-  have P3 : Pp a b (dens φ) t ≤ 1 / 2 ^ b := by
-    have h : Pp a b (dens φ) t ≤ 1 / 4 ^ b := by
-      rw [hP, div_le_iff₀ (rpow_pos_of_pos s0 b)]
-      exact ceilB _ fun v v0 => ad_ceil_small v0 hb b2.le
-    exact h.trans (one_div_le_one_div_of_le (by positivity) (rpow_le_rpow (by norm_num) (by norm_num) hb.le))
-  exact ⟨Q1, Q2, Q3, P3⟩
+/-- positivity and order of the transforms at one point -/
+structure AdPt (a b : ℝ) (ν : Measure ℝ) (t : ℝ) : Prop where
+  A0 : 0 < Tr ν a (exp t)
+  B0 : 0 < Tr ν b (exp t)
+  T2 : 0 < Tm ν 2 (exp t)
+  P0 : 0 < Pp a b ν t
+  Q0 : 0 < Qp a b ν t
+  g0 : 0 < 1 - sl a ν t
+  l0 : 0 < 1 - sl b ν t
+  w0 : 0 < sl b ν t
+  wu : sl b ν t ≤ sl a ν t
+  uE : sl a ν t = Ej ν a (exp t) / Tr ν a (exp t)
+  wE : sl b ν t = Ej ν b (exp t) / Tr ν b (exp t)
+  hh : 2 - sl a ν t - sl b ν t = exp t ^ 2 * Tm ν 2 (exp t) / (Tr ν a (exp t) * Tr ν b (exp t))
+  E : ∫ x, ed (exp t * x) ∂ν = Tr ν a (exp t) * Tr ν b (exp t)
 
-set_option maxHeartbeats 400000 in
-lemma ad_L2 {a b : ℝ} {φ : ℝ → ℝ} (hb : 0 < b) (hab : b < a) (hs : a + b < 1) (p : Pr a b φ) (t : ℝ) :
-    sl b (dens φ) t ≤ Pp a b (dens φ) t * (sl a (dens φ) t / Qp a b (dens φ) t) ^ (b / a) ∧
-    Pp a b (dens φ) t * (2 * Pp a b (dens φ) t) ^ (b / (1 - b)) ≤ sl b (dens φ) t := by
-  have P := p.wp
-  have := P.sfin
-  have m : ∀ q, 1 ≤ q → q ≤ 3 → HasMom (dens φ) q := fun q => ad_mom hb hab hs P
-  have a0 : 0 < a := hb.trans hab
-  have a1 : a < 1 := by linarith
-  have b2 : b < 1 / 2 := by linarith
-  have ia := m (1 + a) (by linarith) (by linarith)
-  have ib := m (1 + b) (by linarith) (by linarith)
-  have i2 := m 2 (by norm_num) (by norm_num)
-  have i3 := m 3 (by norm_num) le_rfl
+lemma ad_pt {a b : ℝ} {ν : Measure ℝ} (hb : 0 < b) (hab : b ≤ a) (hs : a + b < 1) (P : WP a b ν) (t : ℝ) : AdPt a b ν t := by
+  have ia := moments_pos hb hab hs P (p := 1 + a) (by linarith) (by linarith)
+  have ib := moments_pos hb hab hs P (p := 1 + b) (by linarith) (by linarith)
   have s0 := exp_pos t
   have A0 := ra_tr_pos P s0 ia
   have B0 := ra_tr_pos P s0 ib
-  have T2 := Tm_pos P s0.le i2
-  have T3 := Tm_pos P s0.le i3
   have T1a := Tm_pos P s0.le ia
   have T1b := Tm_pos P s0.le ib
-  have T2a := Tm_pos P s0.le (m (2 + a) (by linarith) (by linarith))
-  have T2b := Tm_pos P s0.le (m (2 + b) (by linarith) (by linarith))
-  have prod := ad_prod hb hab hs P s0
-  have prod' := ad_prod' hb hab hs P s0
-  obtain ⟨jEa, eEa⟩ := Ej_int P.pos s0 ia
-  obtain ⟨jEb, eEb⟩ := Ej_int P.pos s0 ib
-  have Ea0 := Ej_pos P s0 ia
-  have Eb0 := Ej_pos P s0 ib
-  have slope := ad_slope P s0 hb.le hab.le ib ia
-  have Edef : ∫ x, ed (exp t * x) ∂(dens φ) = Tr (dens φ) a (exp t) * Tr (dens φ) b (exp t) :=
-    transform_eq P ia ib s0
-  have jE : Integrable (fun x => ed (exp t * x)) (dens φ) :=
-    (Ej_int P.pos s0 (p := 0) (by simpa using P.i1)).1.congr (.of_forall fun x => by simp)
-  have ceilA : ∀ K, (∀ v, 0 < v → ed v ≤ K * v ^ a * k0 v) → Tr (dens φ) b (exp t) ≤ K * exp t ^ a := by
-    intro K h
-    have c := ad_ceil hb hab hs P s0 a0.le a1.le h
-    refine le_of_mul_le_mul_left ?_ A0
-    linarith
-  have ceilB : ∀ K, (∀ v, 0 < v → ed v ≤ K * v ^ b * k0 v) → Tr (dens φ) a (exp t) ≤ K * exp t ^ b := by
-    intro K h
-    have c := ad_ceil hb hab hs P s0 hb.le (by linarith) h
-    exact le_of_mul_le_mul_right c B0
-  have hu : sl a (dens φ) t = 1 - exp t * Tm (dens φ) (1 + a) (exp t) / Tr (dens φ) a (exp t) := rfl
-  have hw : sl b (dens φ) t = 1 - exp t * Tm (dens φ) (1 + b) (exp t) / Tr (dens φ) b (exp t) := rfl
-  have uE : sl a (dens φ) t = Ej (dens φ) a (exp t) / Tr (dens φ) a (exp t) := by
-    rw [hu, eEa]; field_simp
-  have wE : sl b (dens φ) t = Ej (dens φ) b (exp t) / Tr (dens φ) b (exp t) := by
-    rw [hw, eEb]; field_simp
-  have w0 : 0 < sl b (dens φ) t := wE ▸ div_pos Eb0 B0
-  have wu : sl b (dens φ) t ≤ sl a (dens φ) t := by
-    rw [uE, wE, div_le_div_iff₀ B0 A0]; exact slope
-  have g0 : 0 < 1 - sl a (dens φ) t := by rw [hu, sub_sub_cancel]; positivity
-  have l0 : 0 < 1 - sl b (dens φ) t := by rw [hw, sub_sub_cancel]; positivity
-  have h0 : 0 < 2 - sl a (dens φ) t - sl b (dens φ) t := by linarith
-  have hM : Mt (dens φ) 1 t = exp t * Tm (dens φ) 3 (exp t) / Tm (dens φ) 2 (exp t) := ad_Mt1 P.pos t i3
-  have M0 : 0 < Mt (dens φ) 1 t := by rw [hM]; positivity
-  have hQ := ad_Qp a b (dens φ) t
-  have hP := ad_Pp a b (dens φ) t
-  have P0 : 0 < Pp a b (dens φ) t := by rw [hP]; exact div_pos A0 (rpow_pos_of_pos s0 b)
-  have Q0 : 0 < Qp a b (dens φ) t := by rw [hQ]; exact div_pos B0 (rpow_pos_of_pos s0 a)
-  have hh : 2 - sl a (dens φ) t - sl b (dens φ) t = exp t ^ 2 * Tm (dens φ) 2 (exp t) /
-      (Tr (dens φ) a (exp t) * Tr (dens φ) b (exp t)) := by
-    rw [hu, hw, eq_div_iff (by positivity)]
+  have uE : sl a ν t = Ej ν a (exp t) / Tr ν a (exp t) := by rw [ad_sl, (Ej_int P.pos s0 ia).2]; field_simp
+  have wE : sl b ν t = Ej ν b (exp t) / Tr ν b (exp t) := by rw [ad_sl, (Ej_int P.pos s0 ib).2]; field_simp
+  refine ⟨A0, B0, Tm_pos P s0.le (moments_pos hb hab hs P (by norm_num) (by norm_num)), ?_, ?_, ?_, ?_, ?_, ?_, uE, wE, ?_,
+    transform_eq P ia ib s0⟩
+  · rw [ad_Pp]; positivity
+  · rw [ad_Qp]; positivity
+  · rw [ad_sl, sub_sub_cancel]; positivity
+  · rw [ad_sl, sub_sub_cancel]; positivity
+  · rw [wE]; exact div_pos (Ej_pos P s0 ib) B0
+  · rw [uE, wE, div_le_div_iff₀ B0 A0]; exact ad_slope P s0 hb.le hab ib ia
+  · rw [ad_sl, ad_sl, eq_div_iff (by positivity)]
     field_simp
-    linear_combination (-(exp t)) * prod
-  -- slopes against ceilings
+    linear_combination (-(exp t)) * ad_prod_le hb hab hs P s0
+
+/-- Jensen for powers of `s x` under a weight `ρ`; `c` is the weighted mean of `(s x)^p` -/
+lemma ad_pow {ν : Measure ℝ} (pos : ∀ᵐ x ∂ν, 0 < x) {ρ : ℝ → ℝ} {s p q r c : ℝ} (s0 : 0 < s) (h0 : ∀ x, 0 < x → 0 ≤ ρ x)
+    (i0 : Integrable ρ ν) (i : ∀ j, j = p ∨ j = q → Integrable (fun x => ρ x * (s * x) ^ j) ν) (c0 : 0 < c)
+    (hc : ∫ x, ρ x * (s * x) ^ p ∂ν = c * ∫ x, ρ x ∂ν) (e : p * r = q) :
+    (0 ≤ r → r ≤ 1 → ∫ x, ρ x * (s * x) ^ q ∂ν ≤ c ^ r * ∫ x, ρ x ∂ν) ∧ (r ≤ 0 → c ^ r * ∫ x, ρ x ∂ν ≤ ∫ x, ρ x * (s * x) ^ q ∂ν) := by
+  have e' : (fun x => ρ x * (s * x) ^ q) =ᵐ[ν] fun x => ρ x * ((s * x) ^ p) ^ r :=
+    pos.mono fun x hx => by simp only [← rpow_mul (mul_pos s0 hx).le, e]
+  have h := fun x (hx : 0 < x) => And.intro (h0 x hx) (rpow_pos_of_pos (mul_pos s0 hx) p)
+  rw [integral_congr_ae e']
+  exact ⟨ad_jen_le pos i0 (i p (.inl rfl)) ((i q (.inr rfl)).congr e') h c0 hc,
+    ad_jen_ge pos i0 (i p (.inl rfl)) ((i q (.inr rfl)).congr e') h c0 hc⟩
+
+/-- the ceilings of `P` and `Q` -/
+lemma ad_L1 {a b : ℝ} {ν : Measure ℝ} (hb : 0 < b) (hab : b ≤ a) (hs : a + b < 1) (P : WP a b ν) (t : ℝ) :
+    Qp a b ν t ≤ (6 * (1 - a)) ^ (1 - a) * a ^ a / 2 ∧ Qp a b ν t ≤ 1 / min (4 ^ a) 2 ∧
+    Qp a b ν t ≤ 1 / 2 ^ a ∧ Pp a b ν t ≤ 1 / 2 ^ b := by
+  have a0 : 0 < a := by linarith
+  have a1 : a < 1 := by linarith
+  have s0 := exp_pos t
+  have F := ad_pt hb hab hs P t
+  have cA : ∀ K, (∀ v, 0 < v → ed v ≤ K * v ^ a * k0 v) → Qp a b ν t ≤ K := fun K h => by
+    rw [ad_Qp, div_le_iff₀ (by positivity)]
+    exact le_of_mul_le_mul_left (by linarith [ad_ceil_le hb hab hs P s0 a0.le a1.le h]) F.A0
+  have two : ∀ j : ℝ, 0 < j → (1:ℝ) / 4 ^ j ≤ 1 / 2 ^ j := fun j h =>
+    one_div_le_one_div_of_le (by positivity) (rpow_le_rpow (by norm_num) (by norm_num) h.le)
+  refine ⟨cA _ fun v v0 => ad_ceil_K v0 a0 a1, ?_, ?_, ?_⟩
+  · rcases le_total a (1 / 2) with h | h
+    · exact (cA _ fun v v0 => ad_ceil_small v0 a0 h).trans (one_div_le_one_div_of_le (by positivity) (min_le_left _ _))
+    · exact (cA _ fun v v0 => ad_ceil_big v0 h a1).trans (one_div_le_one_div_of_le (by positivity) (min_le_right _ _))
+  · rcases le_total a (1 / 2) with h | h
+    · exact (cA _ fun v v0 => ad_ceil_small v0 a0 h).trans (two a a0)
+    · refine (cA _ fun v v0 => ad_ceil_big v0 h a1).trans (one_div_le_one_div_of_le (by positivity) ?_)
+      exact (rpow_le_rpow_of_exponent_le (by norm_num) a1.le).trans_eq (rpow_one _)
+  · refine le_trans ?_ (two b hb)
+    rw [ad_Pp, div_le_iff₀ (by positivity)]
+    exact le_of_mul_le_mul_right (ad_ceil_le hb hab hs P s0 hb.le (by linarith)
+      fun v v0 => ad_ceil_small v0 hb (by linarith)) F.B0
+
+/-- slope of `b` against the ceilings: Jensen with the weight `ed (s x)` -/
+lemma ad_L2 {a b : ℝ} {ν : Measure ℝ} (hb : 0 < b) (hab : b ≤ a) (hs : a + b < 1) (P : WP a b ν) (t : ℝ) :
+    sl b ν t ≤ Pp a b ν t * (sl a ν t / Qp a b ν t) ^ (b / a) ∧
+    Pp a b ν t * (2 * Pp a b ν t) ^ (b / (1 - b)) ≤ sl b ν t := by
+  have a0 : 0 < a := by linarith
+  have m0 : 0 < 1 - b := by linarith
+  have ia := moments_pos hb hab hs P (p := 1 + a) (by linarith) (by linarith)
+  have ib := moments_pos hb hab hs P (p := 1 + b) (by linarith) (by linarith)
+  have s0 := exp_pos t
+  obtain ⟨A0, B0, _, P0, Q0, _, _, w0, wu, uE, wE, _, E⟩ := ad_pt hb hab hs P t
+  have α0 := rpow_pos_of_pos s0 a
+  have β0 := rpow_pos_of_pos s0 b
   have nn : ∀ x : ℝ, 0 < x → 0 ≤ ed (exp t * x) := fun x hx => (ed_pos (mul_pos s0 hx)).le
-  have mom : ∀ j, 0 ≤ j → HasMom (dens φ) (1 + j) →
-      Integrable (fun x => ed (exp t * x) * (exp t * x) ^ j) (dens φ) → 
-      ∫ x, ed (exp t * x) * (exp t * x) ^ j ∂(dens φ) = exp t ^ j * Ej (dens φ) j (exp t) := by
-    intro j _ _ _
-    rw [Ej, ← integral_const_mul]
-    refine integral_congr_ae (P.pos.mono fun x hx => ?_)
-    simp only [mul_rpow s0.le hx.le]; ring
-  have momi : ∀ j, HasMom (dens φ) (1 + j) →
-      Integrable (fun x => ed (exp t * x) * (exp t * x) ^ j) (dens φ) := by
-    intro j i
-    refine ((Ej_int P.pos s0 i).1.const_mul (exp t ^ j)).congr (P.pos.mono fun x hx => ?_)
-    simp only [mul_rpow s0.le hx.le]; ring
-  have va := (mom a a0.le ia (momi a ia))
-  have vb := (mom b hb.le ib (momi b ib))
-  have wP : sl b (dens φ) t ≤ Pp a b (dens φ) t * (sl a (dens φ) t / Qp a b (dens φ) t) ^ (b / a) := by
-    set c := sl a (dens φ) t / Qp a b (dens φ) t with hc
-    have c0 : 0 < c := div_pos (w0.trans_le wu) Q0
-    have e : ∀ x : ℝ, 0 < x → ((exp t * x) ^ a) ^ (b / a) = (exp t * x) ^ b := fun x hx => by
-      rw [← rpow_mul (mul_pos s0 hx).le, mul_div_cancel₀ _ a0.ne']
-    have e' : (fun x => ed (exp t * x) * (exp t * x) ^ b) =ᵐ[dens φ]
-        fun x => ed (exp t * x) * ((exp t * x) ^ a) ^ (b / a) := P.pos.mono fun x hx => by
-      simp only [e x hx]
-    have h := ad_jen_le (ν := dens φ) P.pos (ρ := fun x => ed (exp t * x)) (f := fun x => (exp t * x) ^ a)
-      (r := b / a) (c := c) jE (momi a ia) ((momi b ib).congr e')
-      (fun x hx => ⟨nn x hx, rpow_pos_of_pos (mul_pos s0 hx) _⟩) c0
-      (by
-        rw [va, Edef, hc, uE, hQ]
-        have := rpow_pos_of_pos s0 a
-        field_simp)
-      (by positivity) ((div_le_one a0).2 hab.le)
-    rw [← integral_congr_ae e', vb, Edef] at h
-    have β0 := rpow_pos_of_pos s0 b
-    rw [wE, hP, div_le_iff₀ B0, div_mul_eq_mul_div, div_mul_eq_mul_div, le_div_iff₀ β0]
+  have i0 : Integrable (fun x => ed (exp t * x)) ν :=
+    (Ej_int P.pos s0 (p := 0) (by simpa using P.i1)).1.congr (.of_forall fun x => by simp)
+  have mom : ∀ j, HasMom ν (1 + j) → Integrable (fun x => ed (exp t * x) * (exp t * x) ^ j) ν ∧
+      ∫ x, ed (exp t * x) * (exp t * x) ^ j ∂ν = exp t ^ j * Ej ν j (exp t) := fun j i => by
+    have e : (fun x => exp t ^ j * (ed (exp t * x) * x ^ j)) =ᵐ[ν] fun x => ed (exp t * x) * (exp t * x) ^ j :=
+      P.pos.mono fun x hx => by simp only [mul_rpow s0.le hx.le]; ring
+    exact ⟨((Ej_int P.pos s0 i).1.const_mul _).congr e, by rw [← integral_congr_ae e, integral_const_mul]; rfl⟩
+  constructor
+  · have h := (ad_pow P.pos (p := a) (q := b) (r := b / a) (c := sl a ν t / Qp a b ν t) s0 nn i0
+      (by rintro j (rfl | rfl); exacts [(mom _ ia).1, (mom _ ib).1]) (div_pos (w0.trans_le wu) Q0)
+      (by rw [(mom a ia).2, E, uE, ad_Qp]; field_simp) (by field_simp)).1 (by positivity) ((div_le_one a0).2 hab)
+    rw [(mom b ib).2, E] at h
+    rw [wE, ad_Pp, div_le_iff₀ B0, div_mul_eq_mul_div, div_mul_eq_mul_div, le_div_iff₀ β0]
     linarith
-  have Pw : Pp a b (dens φ) t * (2 * Pp a b (dens φ) t) ^ (b / (1 - b)) ≤ sl b (dens φ) t := by
-    set c := sl b (dens φ) t / Pp a b (dens φ) t with hc
+  · set c := sl b ν t / Pp a b ν t with hc
     have c0 : 0 < c := div_pos w0 P0
-    have m0 : 0 < 1 - b := by linarith
-    set r := -((1 - b) / b) with hr
-    have e : ∀ x : ℝ, 0 < x → ((exp t * x) ^ b) ^ r = (exp t * x) ^ (b - 1) := fun x hx => by
-      rw [← rpow_mul (mul_pos s0 hx).le, hr]
-      congr 1; field_simp; ring
-    have low : ∀ x : ℝ, 0 < x → 2 * (ed (exp t * x) * ((exp t * x) ^ b) ^ r) ≤ exp t ^ b * (k0 (exp t * x) * x ^ b) := by
+    have iB := (Tr_int P.pos s0 ib).const_mul (exp t ^ b)
+    have low : ∀ x : ℝ, 0 < x → 2 * (ed (exp t * x) * (exp t * x) ^ (b - 1)) ≤ exp t ^ b * (k0 (exp t * x) * x ^ b) := by
       intro x hx
       have v0 := mul_pos s0 hx
-      have h := ad_third v0
       have h2 : 2 * ed (exp t * x) ≤ exp t * x * k0 (exp t * x) := by
-        have := mul_le_mul_of_nonneg_right (show (2:ℝ) ≤ 2 + exp t * x / 3 by linarith) (nn x hx)
-        linarith
-      rw [e x hx]
+        nlinarith [ad_third v0, mul_nonneg v0.le (nn x hx)]
       refine (show _ = 2 * ed (exp t * x) * (exp t * x) ^ (b - 1) by ring).trans_le
         ((mul_le_mul_of_nonneg_right h2 (rpow_nonneg v0.le _)).trans_eq ?_)
       rw [rpow_sub v0, rpow_one, mul_rpow s0.le hx.le]
       field_simp
-    have iB := (Tr_int P.pos s0 ib).const_mul (exp t ^ b)
-    have ir : Integrable (fun x => ed (exp t * x) * ((exp t * x) ^ b) ^ r) (dens φ) := by
-      refine int_le P.pos (by unfold ed; fun_prop) iB fun x hx => ?_
-      have h := mul_nonneg (nn x hx) (rpow_nonneg (rpow_nonneg (mul_pos s0 hx).le b) r)
-      exact ⟨h, by linarith [low x hx]⟩
-    have h := ad_jen_ge (ν := dens φ) P.pos (ρ := fun x => ed (exp t * x)) (f := fun x => (exp t * x) ^ b)
-      (r := r) (c := c) jE (momi b ib) ir
-      (fun x hx => ⟨nn x hx, rpow_pos_of_pos (mul_pos s0 hx) _⟩) c0
-      (by
-        rw [vb, Edef, hc, wE, hP]
-        have := rpow_pos_of_pos s0 b
-        field_simp)
-      (by rw [hr, neg_nonpos]; positivity)
-    have h2 : 2 * ∫ x, ed (exp t * x) * ((exp t * x) ^ b) ^ r ∂(dens φ) ≤ exp t ^ b * Tr (dens φ) b (exp t) := by
-      change _ ≤ exp t ^ b * ∫ x, k0 (exp t * x) * x ^ b ∂(dens φ)
+    have ir : Integrable (fun x => ed (exp t * x) * (exp t * x) ^ (b - 1)) ν :=
+      int_le P.pos (by unfold ed; fun_prop) iB fun x hx => by
+        have h := mul_nonneg (nn x hx) (rpow_nonneg (mul_pos s0 hx).le (b - 1))
+        exact ⟨h, by linarith [low x hx]⟩
+    have h := (ad_pow P.pos (p := b) (q := b - 1) (r := -((1 - b) / b)) s0 nn i0
+      (by rintro j (rfl | rfl); exacts [(mom _ ib).1, ir]) c0
+      (by rw [(mom b ib).2, E, hc, wE, ad_Pp]; field_simp) (by field_simp; ring)).2 (by rw [neg_nonpos]; positivity)
+    have h2 : 2 * ∫ x, ed (exp t * x) * (exp t * x) ^ (b - 1) ∂ν ≤ exp t ^ b * Tr ν b (exp t) := by
+      change _ ≤ exp t ^ b * ∫ x, k0 (exp t * x) * x ^ b ∂ν
       rw [← integral_const_mul, ← integral_const_mul]
       exact integral_mono_ae (ir.const_mul 2) iB (P.pos.mono low)
-    rw [Edef] at h
-    have β0 := rpow_pos_of_pos s0 b
-    have h3 : 2 * Pp a b (dens φ) t ≤ c ^ ((1 - b) / b) := by
-      have h4 : c ^ r * (2 * Tr (dens φ) a (exp t)) ≤ exp t ^ b :=
-        le_of_mul_le_mul_right (by linarith) B0
-      rw [hr, rpow_neg c0.le, inv_mul_le_iff₀ (rpow_pos_of_pos c0 _)] at h4
-      rw [hP, mul_div_assoc', div_le_iff₀ β0]
+    have h3 : 2 * Pp a b ν t ≤ c ^ ((1 - b) / b) := by
+      have h4 : c ^ (-((1 - b) / b)) * (2 * Tr ν a (exp t)) ≤ exp t ^ b := le_of_mul_le_mul_right (by rw [E] at h; linarith) B0
+      rw [rpow_neg c0.le, inv_mul_le_iff₀ (rpow_pos_of_pos c0 _)] at h4
+      rw [ad_Pp, mul_div_assoc', div_le_iff₀ β0]
       exact h4
     have h5 := rpow_le_rpow (by positivity) h3 (show 0 ≤ b / (1 - b) by positivity)
-    rw [← rpow_mul c0.le, show (1 - b) / b * (b / (1 - b)) = 1 by field_simp, rpow_one, hc,
-      le_div_iff₀ P0] at h5
+    rw [← rpow_mul c0.le, show (1 - b) / b * (b / (1 - b)) = 1 by field_simp, rpow_one, hc, le_div_iff₀ P0] at h5
     linarith
-  exact ⟨wP, Pw⟩
 
-set_option maxHeartbeats 400000 in
+/-- Jensen with the weight `x² e^{-sx}` -/
+lemma ad_L3_le {a b : ℝ} {ν : Measure ℝ} (hb : 0 < b) (hab : b ≤ a) (hs : a + b < 1) (P : WP a b ν) (t : ℝ) :
+    Qp a b ν t * (2 - sl a ν t - sl b ν t) ≤ Mt ν 1 t ^ (1 - a) * (1 - sl a ν t) ∧
+    (1 - sl a ν t) / (2 - sl a ν t - sl b ν t) ≤ Qp a b ν t * ((1 - sl b ν t) / (2 - sl a ν t - sl b ν t) / Pp a b ν t) ^ ((1 - a) / (1 - b)) ∧
+    Mt ν a t ≤ Mt ν 1 t ^ a ∧ Mt ν b t ≤ Mt ν 1 t ^ b := by
+  have m : ∀ q, 1 ≤ q → q ≤ 3 → HasMom ν q := fun q => moments_pos hb hab hs P
+  have a0 : 0 < a := by linarith
+  have n0 : 0 < 1 - a := by linarith
+  have m0 : 0 < 1 - b := by linarith
+  have s0 := exp_pos t
+  obtain ⟨A0, B0, T2, P0, Q0, g0, l0, _, _, _, _, hh, _⟩ := ad_pt hb hab hs P t
+  have h0 : 0 < 2 - sl a ν t - sl b ν t := by linarith
+  have i : ∀ j, -1 ≤ j → j ≤ 1 → HasMom ν (2 + j) := fun j h1 h2 => m _ (by linarith) (by linarith)
+  have Mp : ∀ j, -1 ≤ j → j ≤ 1 → 0 < Mt ν j t := fun j h1 h2 => by
+    rw [ad_Mt P.pos j t (i j h1 h2)]
+    have := Tm_pos P s0.le (i j h1 h2)
+    positivity
+  have J : ∀ p q r, -1 ≤ p → p ≤ 1 → -1 ≤ q → q ≤ 1 → p * r = q →
+      (0 ≤ r → r ≤ 1 → Mt ν q t ≤ Mt ν p t ^ r) ∧ (r ≤ 0 → Mt ν p t ^ r ≤ Mt ν q t) := by
+    intro p q r p1 p2 q1 q2 e
+    have v : ∀ j, -1 ≤ j → j ≤ 1 → ∫ x, x ^ 2 * exp (-(exp t * x)) * (exp t * x) ^ j ∂ν = Mt ν j t * Tm ν 2 (exp t) :=
+      fun j h1 h2 => by rw [(ad_mt P.pos s0 (i j h1 h2)).2, ad_Mt P.pos j t (i j h1 h2), div_mul_cancel₀ _ T2.ne']
+    have h := ad_pow P.pos (r := r) (c := Mt ν p t) s0 (fun x _ => by positivity) (ad_mt0i P.pos s0.le (m 2 (by norm_num) (by norm_num)))
+      (by rintro j (rfl | rfl); exacts [(ad_mt P.pos s0 (i _ p1 p2)).1, (ad_mt P.pos s0 (i _ q1 q2)).1]) (Mp p p1 p2)
+      (by rw [v p p1 p2, ad_mt0]) e
+    rw [v q q1 q2, ad_mt0] at h
+    exact ⟨fun h1 h2 => le_of_mul_le_mul_right (h.1 h1 h2) T2, fun h1 => le_of_mul_le_mul_right (h.2 h1) T2⟩
+  have gh : (1 - sl a ν t) / (2 - sl a ν t - sl b ν t) = Qp a b ν t * Mt ν (a - 1) t := by
+    rw [hh, ad_sl, sub_sub_cancel, ad_Mt P.pos _ t (i _ (by linarith) (by linarith)), ad_Qp, show 2 + (a - 1) = 1 + a by ring,
+      rpow_sub s0, rpow_one]
+    field_simp
+  have lh : (1 - sl b ν t) / (2 - sl a ν t - sl b ν t) = Pp a b ν t * Mt ν (b - 1) t := by
+    rw [hh, ad_sl, sub_sub_cancel, ad_Mt P.pos _ t (i _ (by linarith) (by linarith)), ad_Pp, show 2 + (b - 1) = 1 + b by ring,
+      rpow_sub s0, rpow_one]
+    field_simp
+  refine ⟨?_, ?_, (J 1 a a (by norm_num) le_rfl (by linarith) (by linarith) (one_mul _)).1 a0.le (by linarith),
+    (J 1 b b (by norm_num) le_rfl (by linarith) (by linarith) (one_mul _)).1 hb.le (by linarith)⟩
+  · have h := mul_le_mul_of_nonneg_left ((J 1 (a - 1) (a - 1) (by norm_num) le_rfl (by linarith) (by linarith) (one_mul _)).2
+      (by linarith)) Q0.le
+    have M0 := Mp 1 (by norm_num) le_rfl
+    rw [← gh, le_div_iff₀ h0, show a - 1 = -(1 - a) by ring, rpow_neg M0.le] at h
+    have k := rpow_pos_of_pos M0 (1 - a)
+    refine (le_of_eq ?_).trans (mul_le_mul_of_nonneg_left h k.le)
+    field_simp
+  · rw [gh, lh, mul_div_cancel_left₀ _ P0.ne']
+    exact mul_le_mul_of_nonneg_left ((J (b - 1) (a - 1) _ (by linarith) (by linarith) (by linarith) (by linarith)
+      (by field_simp; ring)).1 (by positivity) ((div_le_one m0).2 (by linarith))) Q0.le
+
+lemma ad_L4_le {a b : ℝ} {ν : Measure ℝ} (hb : 0 < b) (hab : b ≤ a) (hs : a + b < 1) (P : WP a b ν) (t : ℝ) :
+    Mt ν 1 t * (2 - sl a ν t - sl b ν t) ≤ 2 := by
+  have i3 : HasMom ν 3 := moments_pos hb hab hs P (by norm_num) le_rfl
+  have s0 := exp_pos t
+  have F := ad_pt hb hab hs P t
+  have := F.T2
+  have := F.A0
+  have := F.B0
+  have key : ∀ v : ℝ, 0 < v → v ^ 3 * exp (-v) ≤ 2 * ed v := by
+    intro v v0
+    have s := sum_le_exp_of_nonneg v0.le 7
+    simp only [Finset.sum_range_succ, Finset.sum_range_zero, Nat.factorial] at s
+    norm_num at s
+    have poly : 0 ≤ 1 - 2 * v / 3 + v ^ 2 / 12 + v ^ 3 / 60 + v ^ 4 / 360 := by
+      nlinarith [sq_nonneg (v - 2), sq_nonneg (v - 3), sq_nonneg (v ^ 2 - 4), mul_nonneg v0.le (sq_nonneg (v - 2)),
+        mul_nonneg v0.le (sq_nonneg (v - 3)), sq_nonneg (v ^ 2 + 3 * v - 15)]
+    have h : v ^ 3 ≤ 2 * (exp v - 1 - v) := by linarith [mul_nonneg (sq_nonneg v) poly]
+    have i : exp (-v) * exp v = 1 := by rw [← exp_add, neg_add_cancel, exp_zero]
+    refine (mul_le_mul_of_nonneg_right h (exp_pos (-v)).le).trans_eq ?_
+    unfold ed; linear_combination 2 * i
+  have h : exp t ^ 3 * Tm ν 3 (exp t) ≤ 2 * (Tr ν a (exp t) * Tr ν b (exp t)) := by
+    rw [← F.E, Tm, ← integral_const_mul, ← integral_const_mul]
+    refine integral_mono_ae ((exp_int P.pos s0.le i3).const_mul _) (((Ej_int P.pos s0 (p := 0) (by simpa using P.i1)).1.congr
+      (.of_forall fun x => by simp)).const_mul 2) (P.pos.mono fun x hx => (le_of_eq ?_).trans (key _ (mul_pos s0 hx)))
+    have h3 : x ^ (3:ℝ) = x ^ 3 := by exact_mod_cast rpow_natCast x 3
+    simp only [h3, mul_pow]; ring
+  rw [ad_Mt1 P.pos t i3, F.hh, div_mul_div_comm, div_le_iff₀ (by positivity)]
+  linarith [mul_le_mul_of_nonneg_right h F.T2.le]
+
+theorem adm_le {a b : ℝ} {ν : Measure ℝ} (hb : 0 < b) (hab : b ≤ a) (hs : a + b < 1) (P : WP a b ν) (t : ℝ) :
+    Adm a b (Pp a b ν t) (Qp a b ν t) (sl a ν t) (sl b ν t) (Mt ν 1 t) := by
+  have m : ∀ q, 1 ≤ q → q ≤ 3 → HasMom ν q := fun q => moments_pos hb hab hs P
+  have a0 : 0 < a := by linarith
+  have a1 : a < 1 := by linarith
+  have i3 := m 3 (by norm_num) le_rfl
+  have s0 := exp_pos t
+  obtain ⟨A0, B0, T2, P0, Q0, g0, l0, w0, wu, _, _, hh, _⟩ := ad_pt hb hab hs P t
+  have h0 : 0 < 2 - sl a ν t - sl b ν t := by linarith
+  obtain ⟨Q1, Q2, Q3, P3⟩ := ad_L1 hb hab hs P t
+  obtain ⟨wP, Pw⟩ := ad_L2 hb hab hs P t
+  obtain ⟨I1, I2, Ma0, Mb0⟩ := ad_L3_le hb hab hs P t
+  have M1 := ad_L4_le hb hab hs P t
+  have hM := ad_Mt1 P.pos t i3
+  have hMa := ad_Mt P.pos a t (m _ (by linarith) (by linarith))
+  have hMb := ad_Mt P.pos b t (m _ (by linarith) (by linarith))
+  have α0 := rpow_pos_of_pos s0 a
+  have β0 := rpow_pos_of_pos s0 b
+  have M0 : 0 < Mt ν 1 t := by rw [hM]; have := Tm_pos P s0.le i3; positivity
+  -- the second moment identity
+  have ident : Mt ν 1 t = 1 - 2 * (1 - sl a ν t) * (1 - sl b ν t) / (2 - sl a ν t - sl b ν t) + Pp a b ν t * Mt ν b t
+      + Qp a b ν t * Mt ν a t := by
+    rw [hh, hM, hMa, hMb, ad_sl, ad_sl, ad_Pp, ad_Qp, sub_sub_cancel, sub_sub_cancel]
+    field_simp
+    linear_combination ad_prod'_le hb hab hs P s0
+  have Qa : Qp a b ν t * Mt ν a t * (2 - sl a ν t - sl b ν t) ≤ (1 - sl a ν t) * Mt ν 1 t := by
+    have c := ad_cheb P (p := 1 + a) (q := 2) (d := 1) s0.le (by linarith) zero_le_one
+      (m _ (by linarith) (by linarith)) (m 2 (by norm_num) (by norm_num)) (m _ (by linarith) (by linarith)) (by norm_num; exact i3)
+    rw [show 1 + a + 1 = 2 + a by ring, show (2:ℝ) + 1 = 3 by norm_num] at c
+    rw [hh, hM, hMa, ad_Qp, ad_sl, sub_sub_cancel]
+    refine (le_of_eq ?_).trans ((mul_le_mul_of_nonneg_left c (show 0 ≤ exp t ^ 2 / (Tr ν a (exp t) * Tm ν 2 (exp t)) by
+      positivity)).trans_eq ?_) <;> field_simp
+  have PMb : Pp a b ν t * Mt ν b t ≤ Pp a b ν t * max 1 (Mt ν 1 t) ^ b :=
+    mul_le_mul_of_nonneg_left (Mb0.trans (rpow_le_rpow M0.le (le_max_right _ _) hb.le)) P0.le
+  have QMa : Qp a b ν t * Mt ν a t ≤ Qp a b ν t * max 1 (Mt ν 1 t) ^ a :=
+    mul_le_mul_of_nonneg_left (Ma0.trans (rpow_le_rpow M0.le (le_max_right _ _) a0.le)) Q0.le
+  generalize Mt ν 1 t = M at *
+  generalize sl a ν t = u at *
+  generalize sl b ν t = w at *
+  have y4 : 0 ≤ 2 * (1 - u) * (1 - w) / (2 - u - w) := by positivity
+  have M4 : M ≤ 4 := by
+    by_contra c
+    rw [not_le] at c
+    rw [max_eq_right (by linarith)] at PMb QMa
+    have y : ∀ j X : ℝ, 0 ≤ j → j ≤ 1 → X ≤ 1 / 2 ^ j → X * M ^ j ≤ 1 + j * (M / 2 - 1) := by
+      intro j X j0 j1 h
+      have h2 := rpow_one_add_le_one_add_mul_self (s := M / 2 - 1) (by linarith) j0 j1
+      rw [add_sub_cancel, div_rpow M0.le zero_le_two] at h2
+      refine (mul_le_mul_of_nonneg_right h (rpow_nonneg M0.le j)).trans ?_
+      rwa [one_div_mul_eq_div]
+    linarith [y b _ hb.le (by linarith) P3, y a _ a0.le a1.le Q3, mul_nonneg (sub_nonneg.2 hs.le) (show 0 ≤ M / 2 - 1 by linarith)]
+  refine ⟨P0, Q0, w0, wu, by linarith, M0, M4, Pw, wP, Q1, Q2, I1, I2, M1, by linarith, ?_⟩
+  set B := Pp a b ν t * max 1 M ^ b
+  have e : 1 + B + (1 + B - 2 * (1 - w)) * ((1 - u) / (1 - w)) = ((1 + B) * (2 - u - w) - 2 * (1 - u) * (1 - w)) / (1 - w) := by
+    field_simp; ring
+  have e' : 2 * (1 - u) * (1 - w) / (2 - u - w) * (2 - u - w) = 2 * (1 - u) * (1 - w) := div_mul_cancel₀ _ h0.ne'
+  rw [e, le_div_iff₀ l0]
+  have := mul_le_mul_of_nonneg_right PMb h0.le
+  have k := congrArg (· * (2 - u - w)) ident
+  simp only [add_mul, sub_mul, e'] at k
+  linarith
+
+theorem PQ_deriv {a b : ℝ} {φ : ℝ → ℝ} (hb : 0 < b) (hab : b < a) (hs : a + b < 1) (p : Pr a b φ) (t : ℝ) :
+    HasDerivAt (Pp a b (dens φ)) (Pp a b (dens φ) t * (1 - sl a (dens φ) t - b)) t ∧
+    HasDerivAt (Qp a b (dens φ)) (Qp a b (dens φ) t * (1 - a - sl b (dens φ) t)) t ∧
+    HasDerivAt (sl b (dens φ)) ((1 - sl b (dens φ) t) * (Pp a b (dens φ) t * Mt (dens φ) b t *
+      (1 + (1 - sl a (dens φ) t) / (1 - sl b (dens φ) t)) - sl b (dens φ) t)) t := PQ_deriv_le hb hab.le hs p.wp t
+
 lemma ad_L3 {a b : ℝ} {φ : ℝ → ℝ} (hb : 0 < b) (hab : b < a) (hs : a + b < 1) (p : Pr a b φ) (t : ℝ) :
     Qp a b (dens φ) t * (2 - sl a (dens φ) t - sl b (dens φ) t) ≤ Mt (dens φ) 1 t ^ (1 - a) * (1 - sl a (dens φ) t) ∧
     (1 - sl a (dens φ) t) / (2 - sl a (dens φ) t - sl b (dens φ) t) ≤ Qp a b (dens φ) t * ((1 - sl b (dens φ) t) / (2 - sl a (dens φ) t - sl b (dens φ) t) / Pp a b (dens φ) t) ^ ((1 - a) / (1 - b)) ∧
-    Mt (dens φ) a t ≤ Mt (dens φ) 1 t ^ a ∧ Mt (dens φ) b t ≤ Mt (dens φ) 1 t ^ b := by
-  have P := p.wp
-  have := P.sfin
-  have m : ∀ q, 1 ≤ q → q ≤ 3 → HasMom (dens φ) q := fun q => ad_mom hb hab hs P
-  have a0 : 0 < a := hb.trans hab
-  have a1 : a < 1 := by linarith
-  have b2 : b < 1 / 2 := by linarith
-  have ia := m (1 + a) (by linarith) (by linarith)
-  have ib := m (1 + b) (by linarith) (by linarith)
-  have i2 := m 2 (by norm_num) (by norm_num)
-  have i3 := m 3 (by norm_num) le_rfl
-  have s0 := exp_pos t
-  have A0 := ra_tr_pos P s0 ia
-  have B0 := ra_tr_pos P s0 ib
-  have T2 := Tm_pos P s0.le i2
-  have T3 := Tm_pos P s0.le i3
-  have T1a := Tm_pos P s0.le ia
-  have T1b := Tm_pos P s0.le ib
-  have T2a := Tm_pos P s0.le (m (2 + a) (by linarith) (by linarith))
-  have T2b := Tm_pos P s0.le (m (2 + b) (by linarith) (by linarith))
-  have prod := ad_prod hb hab hs P s0
-  have prod' := ad_prod' hb hab hs P s0
-  obtain ⟨jEa, eEa⟩ := Ej_int P.pos s0 ia
-  obtain ⟨jEb, eEb⟩ := Ej_int P.pos s0 ib
-  have Ea0 := Ej_pos P s0 ia
-  have Eb0 := Ej_pos P s0 ib
-  have slope := ad_slope P s0 hb.le hab.le ib ia
-  have Edef : ∫ x, ed (exp t * x) ∂(dens φ) = Tr (dens φ) a (exp t) * Tr (dens φ) b (exp t) :=
-    transform_eq P ia ib s0
-  have jE : Integrable (fun x => ed (exp t * x)) (dens φ) :=
-    (Ej_int P.pos s0 (p := 0) (by simpa using P.i1)).1.congr (.of_forall fun x => by simp)
-  have ceilA : ∀ K, (∀ v, 0 < v → ed v ≤ K * v ^ a * k0 v) → Tr (dens φ) b (exp t) ≤ K * exp t ^ a := by
-    intro K h
-    have c := ad_ceil hb hab hs P s0 a0.le a1.le h
-    refine le_of_mul_le_mul_left ?_ A0
-    linarith
-  have ceilB : ∀ K, (∀ v, 0 < v → ed v ≤ K * v ^ b * k0 v) → Tr (dens φ) a (exp t) ≤ K * exp t ^ b := by
-    intro K h
-    have c := ad_ceil hb hab hs P s0 hb.le (by linarith) h
-    exact le_of_mul_le_mul_right c B0
-  have hu : sl a (dens φ) t = 1 - exp t * Tm (dens φ) (1 + a) (exp t) / Tr (dens φ) a (exp t) := rfl
-  have hw : sl b (dens φ) t = 1 - exp t * Tm (dens φ) (1 + b) (exp t) / Tr (dens φ) b (exp t) := rfl
-  have uE : sl a (dens φ) t = Ej (dens φ) a (exp t) / Tr (dens φ) a (exp t) := by
-    rw [hu, eEa]; field_simp
-  have wE : sl b (dens φ) t = Ej (dens φ) b (exp t) / Tr (dens φ) b (exp t) := by
-    rw [hw, eEb]; field_simp
-  have w0 : 0 < sl b (dens φ) t := wE ▸ div_pos Eb0 B0
-  have wu : sl b (dens φ) t ≤ sl a (dens φ) t := by
-    rw [uE, wE, div_le_div_iff₀ B0 A0]; exact slope
-  have g0 : 0 < 1 - sl a (dens φ) t := by rw [hu, sub_sub_cancel]; positivity
-  have l0 : 0 < 1 - sl b (dens φ) t := by rw [hw, sub_sub_cancel]; positivity
-  have h0 : 0 < 2 - sl a (dens φ) t - sl b (dens φ) t := by linarith
-  have hM : Mt (dens φ) 1 t = exp t * Tm (dens φ) 3 (exp t) / Tm (dens φ) 2 (exp t) := ad_Mt1 P.pos t i3
-  have M0 : 0 < Mt (dens φ) 1 t := by rw [hM]; positivity
-  have hQ := ad_Qp a b (dens φ) t
-  have hP := ad_Pp a b (dens φ) t
-  have P0 : 0 < Pp a b (dens φ) t := by rw [hP]; exact div_pos A0 (rpow_pos_of_pos s0 b)
-  have Q0 : 0 < Qp a b (dens φ) t := by rw [hQ]; exact div_pos B0 (rpow_pos_of_pos s0 a)
-  have hh : 2 - sl a (dens φ) t - sl b (dens φ) t = exp t ^ 2 * Tm (dens φ) 2 (exp t) /
-      (Tr (dens φ) a (exp t) * Tr (dens φ) b (exp t)) := by
-    rw [hu, hw, eq_div_iff (by positivity)]
-    field_simp
-    linear_combination (-(exp t)) * prod
-  -- the weight `x² e^{-sx}`
-  have w2 := ad_mt0i P.pos s0.le i2
-  have m1 := ad_mt P.pos s0 (j := 1) (by norm_num; exact i3)
-  have J : ∀ j, HasMom (dens φ) (2 + j) → Mt (dens φ) j t =
-      (∫ x, x ^ 2 * exp (-(exp t * x)) * (exp t * x) ^ j ∂(dens φ)) / Tm (dens φ) 2 (exp t) := fun j i => by
-    rw [ad_Mt P.pos j t i, (ad_mt P.pos s0 i).2]
-  have mean : ∫ x, x ^ 2 * exp (-(exp t * x)) * (exp t * x) ∂(dens φ)
-      = Mt (dens φ) 1 t * ∫ x, x ^ 2 * exp (-(exp t * x)) ∂(dens φ) := by
-    have h := J 1 (by norm_num; exact i3)
-    simp only [rpow_one] at h
-    rw [ad_mt0, h]; exact (div_mul_cancel₀ _ T2.ne').symm
-  have i1' : Integrable (fun x => x ^ 2 * exp (-(exp t * x)) * (exp t * x)) (dens φ) := by
-    simpa only [rpow_one] using m1.1
-  have pw : ∀ x : ℝ, 0 < x → 0 ≤ x ^ 2 * exp (-(exp t * x)) ∧ 0 < exp t * x := fun x hx =>
-    ⟨by positivity, mul_pos s0 hx⟩
-  have Jup : ∀ j, 0 ≤ j → j ≤ 1 → HasMom (dens φ) (2 + j) → Mt (dens φ) j t ≤ Mt (dens φ) 1 t ^ j := by
-    intro j j0 j1 i
-    rw [J j i, div_le_iff₀ T2, ← ad_mt0]
-    exact ad_jen_le P.pos w2 i1' (ad_mt P.pos s0 i).1 pw M0 mean j0 j1
-  have Jlo : ∀ j, j ≤ 0 → HasMom (dens φ) (2 + j) → Mt (dens φ) 1 t ^ j ≤ Mt (dens φ) j t := by
-    intro j j0 i
-    rw [J j i, le_div_iff₀ T2, ← ad_mt0]
-    exact ad_jen_ge P.pos w2 i1' (ad_mt P.pos s0 i).1 pw M0 mean j0
-  have ma := m (2 + (a - 1)) (by linarith) (by linarith)
-  have mb := m (2 + (b - 1)) (by linarith) (by linarith)
-  have gh : (1 - sl a (dens φ) t) / (2 - sl a (dens φ) t - sl b (dens φ) t)
-      = Qp a b (dens φ) t * Mt (dens φ) (a - 1) t := by
-    rw [hh, hu, sub_sub_cancel, ad_Mt P.pos _ t ma, hQ, show 2 + (a - 1) = 1 + a by ring,
-      rpow_sub s0, rpow_one]
-    have := rpow_pos_of_pos s0 a
-    field_simp
-  have lh : (1 - sl b (dens φ) t) / (2 - sl a (dens φ) t - sl b (dens φ) t)
-      = Pp a b (dens φ) t * Mt (dens φ) (b - 1) t := by
-    rw [hh, hw, sub_sub_cancel, ad_Mt P.pos _ t mb, hP, show 2 + (b - 1) = 1 + b by ring,
-      rpow_sub s0, rpow_one]
-    have := rpow_pos_of_pos s0 b
-    field_simp
-  have I1 : Qp a b (dens φ) t * (2 - sl a (dens φ) t - sl b (dens φ) t)
-      ≤ Mt (dens φ) 1 t ^ (1 - a) * (1 - sl a (dens φ) t) := by
-    have h := mul_le_mul_of_nonneg_left (Jlo (a - 1) (by linarith) ma) Q0.le
-    rw [← gh, le_div_iff₀ h0, show a - 1 = -(1 - a) by ring, rpow_neg M0.le] at h
-    have k := rpow_pos_of_pos M0 (1 - a)
-    have := mul_le_mul_of_nonneg_left h k.le
-    refine (le_of_eq ?_).trans this
-    field_simp
-  have I2 : (1 - sl a (dens φ) t) / (2 - sl a (dens φ) t - sl b (dens φ) t) ≤ Qp a b (dens φ) t *
-      ((1 - sl b (dens φ) t) / (2 - sl a (dens φ) t - sl b (dens φ) t) / Pp a b (dens φ) t)
-        ^ ((1 - a) / (1 - b)) := by
-    rw [gh, lh, mul_div_cancel_left₀ _ P0.ne']
-    refine mul_le_mul_of_nonneg_left ?_ Q0.le
-    have n0 : 0 < 1 - a := by linarith
-    have n1 : 0 < 1 - b := by linarith
-    have e : ∀ x : ℝ, 0 < x → ((exp t * x) ^ (b - 1)) ^ ((1 - a) / (1 - b)) = (exp t * x) ^ (a - 1) :=
-      fun x hx => by
-        rw [← rpow_mul (mul_pos s0 hx).le]
-        congr 1; field_simp; ring
-    have e' : (fun x => x ^ 2 * exp (-(exp t * x)) * (exp t * x) ^ (a - 1)) =ᵐ[dens φ]
-        fun x => x ^ 2 * exp (-(exp t * x)) * ((exp t * x) ^ (b - 1)) ^ ((1 - a) / (1 - b)) :=
-      P.pos.mono fun x hx => by simp only [e x hx]
-    have c0 : 0 < Mt (dens φ) (b - 1) t := by
-      rw [ad_Mt P.pos _ t mb]
-      have := Tm_pos P s0.le mb
-      positivity
-    have h := ad_jen_le (ν := dens φ) P.pos (ρ := fun x => x ^ 2 * exp (-(exp t * x)))
-      (f := fun x => (exp t * x) ^ (b - 1)) (r := (1 - a) / (1 - b)) (c := Mt (dens φ) (b - 1) t)
-      w2 (ad_mt P.pos s0 mb).1 ((ad_mt P.pos s0 ma).1.congr e')
-      (fun x hx => ⟨(pw x hx).1, rpow_pos_of_pos (mul_pos s0 hx) _⟩) c0
-      (by rw [ad_mt0, J _ mb]; exact (div_mul_cancel₀ _ T2.ne').symm) (by positivity) ((div_le_one n1).2 (by linarith))
-    rw [← integral_congr_ae e', ad_mt0] at h
-    rw [J (a - 1) ma, div_le_iff₀ T2]
-    exact h
-  exact ⟨I1, I2, Jup a a0.le a1.le (m _ (by linarith) (by linarith)),
-    Jup b hb.le (by linarith) (m _ (by linarith) (by linarith))⟩
+    Mt (dens φ) a t ≤ Mt (dens φ) 1 t ^ a ∧ Mt (dens φ) b t ≤ Mt (dens φ) 1 t ^ b := ad_L3_le hb hab.le hs p.wp t
 
-set_option maxHeartbeats 400000 in
 lemma ad_L4 {a b : ℝ} {φ : ℝ → ℝ} (hb : 0 < b) (hab : b < a) (hs : a + b < 1) (p : Pr a b φ) (t : ℝ) :
-    Mt (dens φ) 1 t * (2 - sl a (dens φ) t - sl b (dens φ) t) ≤ 2 := by
-  have P := p.wp
-  have := P.sfin
-  have m : ∀ q, 1 ≤ q → q ≤ 3 → HasMom (dens φ) q := fun q => ad_mom hb hab hs P
-  have a0 : 0 < a := hb.trans hab
-  have a1 : a < 1 := by linarith
-  have b2 : b < 1 / 2 := by linarith
-  have ia := m (1 + a) (by linarith) (by linarith)
-  have ib := m (1 + b) (by linarith) (by linarith)
-  have i2 := m 2 (by norm_num) (by norm_num)
-  have i3 := m 3 (by norm_num) le_rfl
-  have s0 := exp_pos t
-  have A0 := ra_tr_pos P s0 ia
-  have B0 := ra_tr_pos P s0 ib
-  have T2 := Tm_pos P s0.le i2
-  have T3 := Tm_pos P s0.le i3
-  have T1a := Tm_pos P s0.le ia
-  have T1b := Tm_pos P s0.le ib
-  have T2a := Tm_pos P s0.le (m (2 + a) (by linarith) (by linarith))
-  have T2b := Tm_pos P s0.le (m (2 + b) (by linarith) (by linarith))
-  have prod := ad_prod hb hab hs P s0
-  have prod' := ad_prod' hb hab hs P s0
-  obtain ⟨jEa, eEa⟩ := Ej_int P.pos s0 ia
-  obtain ⟨jEb, eEb⟩ := Ej_int P.pos s0 ib
-  have Ea0 := Ej_pos P s0 ia
-  have Eb0 := Ej_pos P s0 ib
-  have slope := ad_slope P s0 hb.le hab.le ib ia
-  have Edef : ∫ x, ed (exp t * x) ∂(dens φ) = Tr (dens φ) a (exp t) * Tr (dens φ) b (exp t) :=
-    transform_eq P ia ib s0
-  have jE : Integrable (fun x => ed (exp t * x)) (dens φ) :=
-    (Ej_int P.pos s0 (p := 0) (by simpa using P.i1)).1.congr (.of_forall fun x => by simp)
-  have ceilA : ∀ K, (∀ v, 0 < v → ed v ≤ K * v ^ a * k0 v) → Tr (dens φ) b (exp t) ≤ K * exp t ^ a := by
-    intro K h
-    have c := ad_ceil hb hab hs P s0 a0.le a1.le h
-    refine le_of_mul_le_mul_left ?_ A0
-    linarith
-  have ceilB : ∀ K, (∀ v, 0 < v → ed v ≤ K * v ^ b * k0 v) → Tr (dens φ) a (exp t) ≤ K * exp t ^ b := by
-    intro K h
-    have c := ad_ceil hb hab hs P s0 hb.le (by linarith) h
-    exact le_of_mul_le_mul_right c B0
-  have hu : sl a (dens φ) t = 1 - exp t * Tm (dens φ) (1 + a) (exp t) / Tr (dens φ) a (exp t) := rfl
-  have hw : sl b (dens φ) t = 1 - exp t * Tm (dens φ) (1 + b) (exp t) / Tr (dens φ) b (exp t) := rfl
-  have uE : sl a (dens φ) t = Ej (dens φ) a (exp t) / Tr (dens φ) a (exp t) := by
-    rw [hu, eEa]; field_simp
-  have wE : sl b (dens φ) t = Ej (dens φ) b (exp t) / Tr (dens φ) b (exp t) := by
-    rw [hw, eEb]; field_simp
-  have w0 : 0 < sl b (dens φ) t := wE ▸ div_pos Eb0 B0
-  have wu : sl b (dens φ) t ≤ sl a (dens φ) t := by
-    rw [uE, wE, div_le_div_iff₀ B0 A0]; exact slope
-  have g0 : 0 < 1 - sl a (dens φ) t := by rw [hu, sub_sub_cancel]; positivity
-  have l0 : 0 < 1 - sl b (dens φ) t := by rw [hw, sub_sub_cancel]; positivity
-  have h0 : 0 < 2 - sl a (dens φ) t - sl b (dens φ) t := by linarith
-  have hM : Mt (dens φ) 1 t = exp t * Tm (dens φ) 3 (exp t) / Tm (dens φ) 2 (exp t) := ad_Mt1 P.pos t i3
-  have M0 : 0 < Mt (dens φ) 1 t := by rw [hM]; positivity
-  have hQ := ad_Qp a b (dens φ) t
-  have hP := ad_Pp a b (dens φ) t
-  have P0 : 0 < Pp a b (dens φ) t := by rw [hP]; exact div_pos A0 (rpow_pos_of_pos s0 b)
-  have Q0 : 0 < Qp a b (dens φ) t := by rw [hQ]; exact div_pos B0 (rpow_pos_of_pos s0 a)
-  have hh : 2 - sl a (dens φ) t - sl b (dens φ) t = exp t ^ 2 * Tm (dens φ) 2 (exp t) /
-      (Tr (dens φ) a (exp t) * Tr (dens φ) b (exp t)) := by
-    rw [hu, hw, eq_div_iff (by positivity)]
-    field_simp
-    linear_combination (-(exp t)) * prod
-  have M1 : Mt (dens φ) 1 t * (2 - sl a (dens φ) t - sl b (dens φ) t) ≤ 2 := by
-    have key : exp t ^ 3 * Tm (dens φ) 3 (exp t) ≤ 2 * (Tr (dens φ) a (exp t) * Tr (dens φ) b (exp t)) := by
-      rw [← Edef, Tm, ← integral_const_mul, ← integral_const_mul]
-      refine integral_mono_ae ((exp_int P.pos s0.le i3).const_mul _) (jE.const_mul 2) (P.pos.mono fun x hx => ?_)
-      have v0 := mul_pos s0 hx
-      have key : ∀ v : ℝ, 0 < v → v ^ 3 * exp (-v) ≤ 2 * ed v := by
-        intro v v0
-        have s := sum_le_exp_of_nonneg v0.le 7
-        simp only [Finset.sum_range_succ, Finset.sum_range_zero, Nat.factorial] at s
-        norm_num at s
-        have poly : 0 ≤ 1 - 2 * v / 3 + v ^ 2 / 12 + v ^ 3 / 60 + v ^ 4 / 360 := by
-          nlinarith [sq_nonneg (v - 2), sq_nonneg (v - 3), sq_nonneg (v ^ 2 - 4), mul_nonneg v0.le (sq_nonneg (v - 2)),
-            mul_nonneg v0.le (sq_nonneg (v - 3)), sq_nonneg (v ^ 2 + 3 * v - 15)]
-        have h : v ^ 3 ≤ 2 * (exp v - 1 - v) := by
-          have := mul_nonneg (sq_nonneg v) poly
-          linarith
-        have i : exp (-v) * exp v = 1 := by rw [← exp_add, neg_add_cancel, exp_zero]
-        have q := mul_le_mul_of_nonneg_right h (exp_pos (-v)).le
-        refine q.trans_eq ?_
-        unfold ed; linear_combination 2 * i
-      refine (le_of_eq ?_).trans (key _ v0)
-      have h3 : x ^ (3:ℝ) = x ^ 3 := by exact_mod_cast rpow_natCast x 3
-      simp only [h3, mul_pow]; ring
-    rw [hM, hh]
-    rw [div_mul_div_comm, div_le_iff₀ (by positivity)]
-    have := mul_le_mul_of_nonneg_right key T2.le
-    linarith
-  exact M1
+    Mt (dens φ) 1 t * (2 - sl a (dens φ) t - sl b (dens φ) t) ≤ 2 := ad_L4_le hb hab.le hs p.wp t
 
-set_option maxHeartbeats 400000 in
 theorem adm {a b : ℝ} {φ : ℝ → ℝ} (hb : 0 < b) (hab : b < a) (hs : a + b < 1) (p : Pr a b φ) (t : ℝ) :
-    Adm a b (Pp a b (dens φ) t) (Qp a b (dens φ) t) (sl a (dens φ) t) (sl b (dens φ) t) (Mt (dens φ) 1 t) := by
-  have P := p.wp
-  have := P.sfin
-  have m : ∀ q, 1 ≤ q → q ≤ 3 → HasMom (dens φ) q := fun q => ad_mom hb hab hs P
-  have a0 : 0 < a := hb.trans hab
-  have a1 : a < 1 := by linarith
-  have b2 : b < 1 / 2 := by linarith
-  have ia := m (1 + a) (by linarith) (by linarith)
-  have ib := m (1 + b) (by linarith) (by linarith)
-  have i2 := m 2 (by norm_num) (by norm_num)
-  have i3 := m 3 (by norm_num) le_rfl
-  have s0 := exp_pos t
-  have A0 := ra_tr_pos P s0 ia
-  have B0 := ra_tr_pos P s0 ib
-  have T2 := Tm_pos P s0.le i2
-  have T3 := Tm_pos P s0.le i3
-  have T1a := Tm_pos P s0.le ia
-  have T1b := Tm_pos P s0.le ib
-  have T2a := Tm_pos P s0.le (m (2 + a) (by linarith) (by linarith))
-  have T2b := Tm_pos P s0.le (m (2 + b) (by linarith) (by linarith))
-  have prod := ad_prod hb hab hs P s0
-  have prod' := ad_prod' hb hab hs P s0
-  obtain ⟨jEa, eEa⟩ := Ej_int P.pos s0 ia
-  obtain ⟨jEb, eEb⟩ := Ej_int P.pos s0 ib
-  have Ea0 := Ej_pos P s0 ia
-  have Eb0 := Ej_pos P s0 ib
-  have slope := ad_slope P s0 hb.le hab.le ib ia
-  have Edef : ∫ x, ed (exp t * x) ∂(dens φ) = Tr (dens φ) a (exp t) * Tr (dens φ) b (exp t) :=
-    transform_eq P ia ib s0
-  have jE : Integrable (fun x => ed (exp t * x)) (dens φ) :=
-    (Ej_int P.pos s0 (p := 0) (by simpa using P.i1)).1.congr (.of_forall fun x => by simp)
-  have ceilA : ∀ K, (∀ v, 0 < v → ed v ≤ K * v ^ a * k0 v) → Tr (dens φ) b (exp t) ≤ K * exp t ^ a := by
-    intro K h
-    have c := ad_ceil hb hab hs P s0 a0.le a1.le h
-    refine le_of_mul_le_mul_left ?_ A0
-    linarith
-  have ceilB : ∀ K, (∀ v, 0 < v → ed v ≤ K * v ^ b * k0 v) → Tr (dens φ) a (exp t) ≤ K * exp t ^ b := by
-    intro K h
-    have c := ad_ceil hb hab hs P s0 hb.le (by linarith) h
-    exact le_of_mul_le_mul_right c B0
-  have hu : sl a (dens φ) t = 1 - exp t * Tm (dens φ) (1 + a) (exp t) / Tr (dens φ) a (exp t) := rfl
-  have hw : sl b (dens φ) t = 1 - exp t * Tm (dens φ) (1 + b) (exp t) / Tr (dens φ) b (exp t) := rfl
-  have uE : sl a (dens φ) t = Ej (dens φ) a (exp t) / Tr (dens φ) a (exp t) := by
-    rw [hu, eEa]; field_simp
-  have wE : sl b (dens φ) t = Ej (dens φ) b (exp t) / Tr (dens φ) b (exp t) := by
-    rw [hw, eEb]; field_simp
-  have w0 : 0 < sl b (dens φ) t := wE ▸ div_pos Eb0 B0
-  have wu : sl b (dens φ) t ≤ sl a (dens φ) t := by
-    rw [uE, wE, div_le_div_iff₀ B0 A0]; exact slope
-  have g0 : 0 < 1 - sl a (dens φ) t := by rw [hu, sub_sub_cancel]; positivity
-  have l0 : 0 < 1 - sl b (dens φ) t := by rw [hw, sub_sub_cancel]; positivity
-  have h0 : 0 < 2 - sl a (dens φ) t - sl b (dens φ) t := by linarith
-  have hM : Mt (dens φ) 1 t = exp t * Tm (dens φ) 3 (exp t) / Tm (dens φ) 2 (exp t) := ad_Mt1 P.pos t i3
-  have M0 : 0 < Mt (dens φ) 1 t := by rw [hM]; positivity
-  have hQ := ad_Qp a b (dens φ) t
-  have hP := ad_Pp a b (dens φ) t
-  have P0 : 0 < Pp a b (dens φ) t := by rw [hP]; exact div_pos A0 (rpow_pos_of_pos s0 b)
-  have Q0 : 0 < Qp a b (dens φ) t := by rw [hQ]; exact div_pos B0 (rpow_pos_of_pos s0 a)
-  have hh : 2 - sl a (dens φ) t - sl b (dens φ) t = exp t ^ 2 * Tm (dens φ) 2 (exp t) /
-      (Tr (dens φ) a (exp t) * Tr (dens φ) b (exp t)) := by
-    rw [hu, hw, eq_div_iff (by positivity)]
-    field_simp
-    linear_combination (-(exp t)) * prod
-  obtain ⟨Q1, Q2, Q3, P3⟩ := ad_L1 hb hab hs p t
-  obtain ⟨wP, Pw⟩ := ad_L2 hb hab hs p t
-  obtain ⟨I1, I2, Ma0, Mb0⟩ := ad_L3 hb hab hs p t
-  have M1 := ad_L4 hb hab hs p t
-  -- the second moment identity
-  have mM : 1 ≤ max 1 (Mt (dens φ) 1 t) := le_max_left _ _
-  have Mb1 : Mt (dens φ) b t ≤ max 1 (Mt (dens φ) 1 t) ^ b :=
-    Mb0.trans (rpow_le_rpow M0.le (le_max_right _ _) hb.le)
-  have Ma1 : Mt (dens φ) a t ≤ max 1 (Mt (dens φ) 1 t) ^ a :=
-    Ma0.trans (rpow_le_rpow M0.le (le_max_right _ _) a0.le)
-  have hMa := ad_Mt P.pos a t (m _ (by linarith) (by linarith))
-  have hMb := ad_Mt P.pos b t (m _ (by linarith) (by linarith))
-  have ident : Mt (dens φ) 1 t = 1 - 2 * (1 - sl a (dens φ) t) * (1 - sl b (dens φ) t) /
-      (2 - sl a (dens φ) t - sl b (dens φ) t) + Pp a b (dens φ) t * Mt (dens φ) b t
-        + Qp a b (dens φ) t * Mt (dens φ) a t := by
-    rw [hh, hM, hMa, hMb, hu, hw, hP, hQ, sub_sub_cancel, sub_sub_cancel]
-    have := rpow_pos_of_pos s0 a
-    have := rpow_pos_of_pos s0 b
-    field_simp
-    linear_combination prod'
-  have Qa : Qp a b (dens φ) t * Mt (dens φ) a t * (2 - sl a (dens φ) t - sl b (dens φ) t)
-      ≤ (1 - sl a (dens φ) t) * Mt (dens φ) 1 t := by
-    have c := ad_cheb P (p := 1 + a) (q := 2) (d := 1) s0.le (by linarith) zero_le_one
-      (by rw [show 1 + a + 1 = 2 + a by ring]; exact m _ (by linarith) (by linarith)) i2 ia
-      (by norm_num; exact i3)
-    rw [show 1 + a + 1 = 2 + a by ring, show (2:ℝ) + 1 = 3 by norm_num] at c
-    rw [hh, hM, hMa, hQ, hu, sub_sub_cancel]
-    have := rpow_pos_of_pos s0 a
-    have k := mul_le_mul_of_nonneg_left c (show 0 ≤ exp t ^ 2 / (Tr (dens φ) a (exp t) * Tm (dens φ) 2 (exp t)) by
-      positivity)
-    refine (le_of_eq ?_).trans (k.trans_eq ?_)
-    · field_simp
-    · field_simp
-  have PMb : Pp a b (dens φ) t * Mt (dens φ) b t ≤ Pp a b (dens φ) t * max 1 (Mt (dens φ) 1 t) ^ b :=
-    mul_le_mul_of_nonneg_left Mb1 P0.le
-  have QMa : Qp a b (dens φ) t * Mt (dens φ) a t ≤ Qp a b (dens φ) t * max 1 (Mt (dens φ) 1 t) ^ a :=
-    mul_le_mul_of_nonneg_left Ma1 Q0.le
-  have M2 : Mt (dens φ) 1 t ≤ 1 - 2 * (1 - sl a (dens φ) t) * (1 - sl b (dens φ) t) /
-      (2 - sl a (dens φ) t - sl b (dens φ) t) + Pp a b (dens φ) t * max 1 (Mt (dens φ) 1 t) ^ b
-        + Qp a b (dens φ) t * max 1 (Mt (dens φ) 1 t) ^ a := by linarith
-  have M4 : Mt (dens φ) 1 t ≤ 4 := by
-    by_contra c
-    rw [not_le] at c
-    have e : max 1 (Mt (dens φ) 1 t) = Mt (dens φ) 1 t := max_eq_right (by linarith)
-    rw [e] at M2
-    set M := Mt (dens φ) 1 t
-    have y : ∀ j X : ℝ, 0 ≤ j → j ≤ 1 → 0 ≤ X → X ≤ 1 / 2 ^ j → X * M ^ j ≤ 1 + j * (M / 2 - 1) := by
-      intro j X j0 j1 X0 h
-      have h1 := mul_le_mul_of_nonneg_right h (rpow_nonneg M0.le j)
-      have h2 := rpow_one_add_le_one_add_mul_self (s := M / 2 - 1) (by linarith) j0 j1
-      rw [add_sub_cancel, div_rpow M0.le zero_le_two] at h2
-      rw [one_div_mul_eq_div] at h1
-      exact h1.trans h2
-    have y1 := y b _ hb.le (by linarith) P0.le P3
-    have y2 := y a _ a0.le a1.le Q0.le Q3
-    have y3 : (a + b) * (M / 2 - 1) ≤ 1 * (M / 2 - 1) := mul_le_mul_of_nonneg_right hs.le (by linarith)
-    have y4 : 0 ≤ 2 * (1 - sl a (dens φ) t) * (1 - sl b (dens φ) t) /
-      (2 - sl a (dens φ) t - sl b (dens φ) t) := div_nonneg (by positivity) h0.le
-    linarith
-  have M3 : Mt (dens φ) 1 t ≤ 1 + Pp a b (dens φ) t * max 1 (Mt (dens φ) 1 t) ^ b
-      + (1 + Pp a b (dens φ) t * max 1 (Mt (dens φ) 1 t) ^ b - 2 * (1 - sl b (dens φ) t))
-        * ((1 - sl a (dens φ) t) / (1 - sl b (dens φ) t)) := by
-    set M := Mt (dens φ) 1 t
-    set u := sl a (dens φ) t with huu
-    set w := sl b (dens φ) t with hww
-    set B := Pp a b (dens φ) t * max 1 M ^ b
-    set g := 1 - u with hg
-    set l := 1 - w with hl
-    have eh : 2 - u - w = g + l := by rw [hg, hl]; ring
-    rw [eh] at ident Qa h0
-    have k : M * l ≤ (1 + B) * (g + l) - 2 * g * l := by
-      have h1 : M * (g + l) ≤ (1 + B) * (g + l) - 2 * g * l + g * M := by
-        have e : M * (g + l) = (g + l) - 2 * g * l + Pp a b (dens φ) t * Mt (dens φ) b t * (g + l)
-            + Qp a b (dens φ) t * Mt (dens φ) a t * (g + l) := by
-          conv_lhs => rw [ident]
-          field_simp
-        have := mul_le_mul_of_nonneg_right PMb h0.le
-        linarith
-      linarith
-    have e : 1 + B + (1 + B - 2 * l) * (g / l) = ((1 + B) * (g + l) - 2 * g * l) / l := by
-      field_simp; ring
-    rw [e, le_div_iff₀ l0]; exact k
-  exact ⟨P0, Q0, w0, wu, by linarith, M0, M4, Pw, wP, Q1, Q2, I1, I2, M1, M2, M3⟩
+    Adm a b (Pp a b (dens φ) t) (Qp a b (dens φ) t) (sl a (dens φ) t) (sl b (dens φ) t) (Mt (dens φ) 1 t) :=
+  adm_le hb hab.le hs p.wp t
 
-theorem chord {a b L : ℝ} {φ : ℝ → ℝ} (hb : 0 < b) (hab : b < a) (hs : a + b < 1) (p : Pr a b φ) (L0 : 0 < L)
-    (hL : ∀ t, Qp a b (dens φ) t ≤ 1 / L) (t : ℝ) :
+theorem chord_le {a b L : ℝ} {ν : Measure ℝ} (hb : 0 < b) (hab : b ≤ a) (hs : a + b < 1) (P : WP a b ν) (L0 : 0 < L)
+    (hL : ∀ t, Qp a b ν t ≤ 1 / L) (t : ℝ) :
     let T₀ := (1 - a) / ((1 - b) * Real.Gamma (2 - (a - b))) * (1 + (a - b)) * (2 - a) ^ (-((a - b) / (1 - a))) *
-      (L * Qp a b (dens φ) t) ^ ((a - b) / (1 - a))
-    T₀ ≤ Pp a b (dens φ) t / Qp a b (dens φ) t ∧
-    T₀ * (1 - sl b (dens φ) t) ^ ((1 - b) / (1 - a)) ≤ (1 - sl a (dens φ) t) * (Pp a b (dens φ) t / Qp a b (dens φ) t) := by
+      (L * Qp a b ν t) ^ ((a - b) / (1 - a))
+    T₀ ≤ Pp a b ν t / Qp a b ν t ∧
+    T₀ * (1 - sl b ν t) ^ ((1 - b) / (1 - a)) ≤ (1 - sl a ν t) * (Pp a b ν t / Qp a b ν t) := by
   intro T₀
-  have P := p.wp
-  have m : ∀ q, 1 ≤ q → q ≤ 3 → HasMom (dens φ) q := fun q => ad_mom hb hab hs P
-  have a0 : 0 < a := hb.trans hab
+  have m : ∀ q, 1 ≤ q → q ≤ 3 → HasMom ν q := fun q => moments_pos hb hab hs P
+  have a0 : 0 < a := by linarith
   have ia := m (1 + a) (by linarith) (by linarith)
   have ib := m (1 + b) (by linarith) (by linarith)
   have s0 := exp_pos t
@@ -741,9 +398,9 @@ theorem chord {a b L : ℝ} {φ : ℝ → ℝ} (hb : 0 < b) (hab : b < a) (hs : 
   have B0 := ra_tr_pos P s0 ib
   have T1a := Tm_pos P s0.le ia
   have T1b := Tm_pos P s0.le ib
-  have hQ := ad_Qp a b (dens φ) t
-  have Q0 : 0 < Qp a b (dens φ) t := by rw [hQ]; exact div_pos B0 (rpow_pos_of_pos s0 a)
-  have hL' : ∀ u, 0 < u → Tr (dens φ) b u ≤ u ^ a / L := by
+  have hQ := ad_Qp a b ν t
+  have Q0 : 0 < Qp a b ν t := by rw [hQ]; exact div_pos B0 (rpow_pos_of_pos s0 a)
+  have hL' : ∀ u, 0 < u → Tr ν b u ≤ u ^ a / L := by
     intro u u0
     have h := hL (log u)
     rw [ad_Qp, exp_log u0, div_le_iff₀ (rpow_pos_of_pos u0 a), one_div_mul_eq_div] at h
@@ -756,29 +413,29 @@ theorem chord {a b L : ℝ} {φ : ℝ → ℝ} (hb : 0 < b) (hab : b < a) (hs : 
   set k := (1 - a) * (1 + d) / ((1 - b) * Gamma (2 - d)) with hk
   have αd : exp t ^ (-d) = exp t ^ b / exp t ^ a := by
     rw [hd, neg_sub, rpow_sub s0]
-  have T0e : T₀ = k * (L * Qp a b (dens φ) t / (2 - a)) ^ r := by
+  have T0e : T₀ = k * (L * Qp a b ν t / (2 - a)) ^ r := by
     have n2 : 0 < 2 - a := by linarith
     simp only [T₀]
     rw [div_rpow (mul_pos L0 Q0).le n2.le, rpow_neg n2.le]
     rw [hk]; ring
-  have pw : ∀ Y, 0 < Y → (Tr (dens φ) b (exp t) * Y * L / ((2 - a) * exp t)) ^ r
-      = (L * Qp a b (dens φ) t / (2 - a)) ^ r * (exp t ^ b / exp t ^ a) * Y ^ r := by
+  have pw : ∀ Y, 0 < Y → (Tr ν b (exp t) * Y * L / ((2 - a) * exp t)) ^ r
+      = (L * Qp a b ν t / (2 - a)) ^ r * (exp t ^ b / exp t ^ a) * Y ^ r := by
     intro Y Y0
     have n2 : 0 < 2 - a := by linarith
-    have e : Tr (dens φ) b (exp t) * Y * L / ((2 - a) * exp t)
-        = (L * Qp a b (dens φ) t / (2 - a)) * exp t ^ (a - 1) * Y := by
+    have e : Tr ν b (exp t) * Y * L / ((2 - a) * exp t)
+        = (L * Qp a b ν t / (2 - a)) * exp t ^ (a - 1) * Y := by
       rw [hQ, rpow_sub s0, rpow_one]
       have := rpow_pos_of_pos s0 a
       field_simp
-    have q : 0 < L * Qp a b (dens φ) t / (2 - a) := div_pos (mul_pos L0 Q0) n2
+    have q : 0 < L * Qp a b ν t / (2 - a) := div_pos (mul_pos L0 Q0) n2
     rw [e, mul_rpow (mul_pos q (rpow_pos_of_pos s0 _)).le Y0.le, mul_rpow q.le (rpow_pos_of_pos s0 _).le,
       ← rpow_mul s0.le, ← αd, show (a - 1) * r = -d by rw [hr]; field_simp; ring]
   have C : ∀ (ρ : ℝ → ℝ) (Y V : ℝ), Measurable ρ → (∀ x, 0 < x → 0 ≤ ρ x ∧ ρ x ≤ k0 (exp t * x) * x ^ b) →
-      0 < Y → (∫ x, ρ x ∂(dens φ)) = Tr (dens φ) b (exp t) * Y →
-      Integrable (fun x => ρ x * x ^ d) (dens φ) → (∫ x, ρ x * x ^ d ∂(dens φ)) = V →
-      T₀ * Y ^ (1 + r) ≤ V * (exp t ^ a / exp t ^ b) / Tr (dens φ) b (exp t) := by
+      0 < Y → (∫ x, ρ x ∂ν) = Tr ν b (exp t) * Y →
+      Integrable (fun x => ρ x * x ^ d) ν → (∫ x, ρ x * x ^ d ∂ν) = V →
+      T₀ * Y ^ (1 + r) ≤ V * (exp t ^ a / exp t ^ b) / Tr ν b (exp t) := by
     intro ρ Y V mρ hρ Y0 hY iρd hV
-    have iρ : Integrable ρ (dens φ) := int_le P.pos mρ (Tr_int P.pos s0 ib) hρ
+    have iρ : Integrable ρ ν := int_le P.pos mρ (Tr_int P.pos s0 ib) hρ
     have h := ad_chord hb hab hs P s0 L0 hL' mρ hρ iρ hY (mul_pos B0 Y0) iρd
     rw [← hd, ← hr, ← hk, pw Y Y0, hV] at h
     have α0 := rpow_pos_of_pos s0 a
@@ -789,26 +446,26 @@ theorem chord {a b L : ℝ} {φ : ℝ → ℝ} (hb : 0 < b) (hab : b < a) (hs : 
     field_simp
   have ex : ∀ x : ℝ, 0 < x → x ^ b * x ^ d = x ^ a := fun x hx => by
     rw [← rpow_add hx, hd]; ring_nf
-  have PQ : Pp a b (dens φ) t / Qp a b (dens φ) t
-      = Tr (dens φ) a (exp t) * (exp t ^ a / exp t ^ b) / Tr (dens φ) b (exp t) := by
+  have PQ : Pp a b ν t / Qp a b ν t
+      = Tr ν a (exp t) * (exp t ^ a / exp t ^ b) / Tr ν b (exp t) := by
     rw [ad_Pp, hQ]
     have := rpow_pos_of_pos s0 a
     have := rpow_pos_of_pos s0 b
     field_simp
   constructor
-  · have e : (fun x => k0 (exp t * x) * x ^ a) =ᵐ[dens φ] fun x => k0 (exp t * x) * x ^ b * x ^ d :=
+  · have e : (fun x => k0 (exp t * x) * x ^ a) =ᵐ[ν] fun x => k0 (exp t * x) * x ^ b * x ^ d :=
       P.pos.mono fun x hx => by simp only [mul_assoc, ex x hx]
-    have h := C (fun x => k0 (exp t * x) * x ^ b) 1 (Tr (dens φ) a (exp t)) (by unfold k0; fun_prop)
+    have h := C (fun x => k0 (exp t * x) * x ^ b) 1 (Tr ν a (exp t)) (by unfold k0; fun_prop)
       (fun x hx => ⟨mul_nonneg (k0_nonneg (mul_pos s0 hx).le) (rpow_nonneg hx.le _), le_rfl⟩) one_pos
       (by rw [mul_one]; rfl) ((Tr_int P.pos s0 ia).congr e) (integral_congr_ae e).symm
     rw [one_rpow, mul_one] at h
     rwa [PQ]
-  · have l0 : 0 < 1 - sl b (dens φ) t := by rw [ad_sl, sub_sub_cancel]; positivity
-    have e : (fun x => exp t * (x ^ (1 + a) * exp (-(exp t * x)))) =ᵐ[dens φ]
+  · have l0 : 0 < 1 - sl b ν t := by rw [ad_sl, sub_sub_cancel]; positivity
+    have e : (fun x => exp t * (x ^ (1 + a) * exp (-(exp t * x)))) =ᵐ[ν]
         fun x => exp t * (x ^ (1 + b) * exp (-(exp t * x))) * x ^ d := P.pos.mono fun x hx => by
       simp only [rpow_add hx, rpow_one, ← ex x hx]; ring
-    have h := C (fun x => exp t * (x ^ (1 + b) * exp (-(exp t * x)))) (1 - sl b (dens φ) t)
-      (exp t * Tm (dens φ) (1 + a) (exp t)) (by fun_prop)
+    have h := C (fun x => exp t * (x ^ (1 + b) * exp (-(exp t * x)))) (1 - sl b ν t)
+      (exp t * Tm ν (1 + a) (exp t)) (by fun_prop)
       (fun x hx => by
         have v0 := mul_pos s0 hx
         refine ⟨by positivity, ?_⟩
@@ -819,7 +476,7 @@ theorem chord {a b L : ℝ} {φ : ℝ → ℝ} (hb : 0 < b) (hab : b < a) (hs : 
         rw [rpow_add hx, rpow_one]; ring) l0
       (by
         rw [integral_const_mul, ad_sl, sub_sub_cancel]
-        change exp t * Tm (dens φ) (1 + b) (exp t) = _
+        change exp t * Tm ν (1 + b) (exp t) = _
         field_simp)
       (((exp_int P.pos s0.le ia).const_mul _).congr e)
       (by rw [← integral_congr_ae e, integral_const_mul]; rfl)
@@ -827,6 +484,14 @@ theorem chord {a b L : ℝ} {φ : ℝ → ℝ} (hb : 0 < b) (hab : b < a) (hs : 
     refine h.trans_eq ?_
     rw [PQ, ad_sl a, sub_sub_cancel]
     field_simp
+
+theorem chord {a b L : ℝ} {φ : ℝ → ℝ} (hb : 0 < b) (hab : b < a) (hs : a + b < 1) (p : Pr a b φ) (L0 : 0 < L)
+    (hL : ∀ t, Qp a b (dens φ) t ≤ 1 / L) (t : ℝ) :
+    let T₀ := (1 - a) / ((1 - b) * Real.Gamma (2 - (a - b))) * (1 + (a - b)) * (2 - a) ^ (-((a - b) / (1 - a))) *
+      (L * Qp a b (dens φ) t) ^ ((a - b) / (1 - a))
+    T₀ ≤ Pp a b (dens φ) t / Qp a b (dens φ) t ∧
+    T₀ * (1 - sl b (dens φ) t) ^ ((1 - b) / (1 - a)) ≤ (1 - sl a (dens φ) t) * (Pp a b (dens φ) t / Qp a b (dens φ) t) :=
+  chord_le hb hab.le hs p.wp L0 hL t
 
 theorem start {a b : ℝ} {φ : ℝ → ℝ} (hb : 0 < b) (hab : b < a) (hs : a + b < 1) (mφ : Measurable φ) (p : WP a b (dens φ))
     (nrm : Mom (dens φ) (1 + a) = 1) (t : ℝ) :

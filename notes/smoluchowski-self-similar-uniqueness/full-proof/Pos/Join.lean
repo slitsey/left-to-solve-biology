@@ -1,4 +1,3 @@
-import Pos.R1
 import Pos.R2
 import Pos.R3
 import Pos.R4
@@ -18,7 +17,7 @@ import Pos.S06
 import Pos.S10
 import Pos.S07
 import Pos.S15
-import Pos.Continuation
+import Pos.r15_Path
 /-! Joining the regions. -/
 namespace Smol1
 theorem C85 {a b : ℝ} (hb : 0 < b) (hab : b < a) (hs : a + b < 1) (h : 2 / 3 ≤ a) (h' : a ≤ 0.85) : InjAt a b := by
@@ -62,20 +61,6 @@ theorem inj_of {a b : ℝ} (hb : 0 < b) (hab : b < a) (hs : a + b < 1)
   · exact S07 hb hab hs h6 h7
   rcases le_total a 0.95 with h8 | h8
   exacts [S06 hb hab hs h7 h8, S05 hb hab hs h8]
-/-- from injectivity above `.45` to uniqueness on the whole range -/
-theorem h4_of (I : ∀ a b : ℝ, 0 < b → b < a → a + b < 1 → 0.45 ≤ a → InjAt a b) : H4 := fun a b hb hab hs => by
-  rcases le_total a 0.45 with h | h
-  · exact R1 hb hab h
-  refine continuation (a := 0.45) (b := 0.20) (by norm_num) ⟨hb, hab, hs⟩ (fun t ht => ?_) (R1 (by norm_num) (by norm_num) le_rfl)
-  obtain ⟨t0, t1⟩ := ht
-  have t1' : 0 ≤ 1 - t := by linarith
-  rcases t0.eq_or_lt with rfl | t0
-  · norm_num; exact I _ _ (by norm_num) (by norm_num) (by norm_num) (by norm_num)
-  refine I _ _ ?_ ?_ ?_ ?_
-  · positivity
-  · nlinarith
-  · nlinarith
-  · nlinarith
 /-- uniqueness for `0 < b < a`, `a + b < 1` -/
-theorem h4 : H4 := h4_of fun _ _ hb hab hs h => inj_of hb hab hs h
+theorem h4 : H4 := r15_h4_of fun _ _ hb hab hs h => inj_of hb hab hs (by linarith)
 end Smol1

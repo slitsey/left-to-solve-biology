@@ -37,26 +37,26 @@ lemma Ej_pos {a b p s : ℝ} {ν : Measure ℝ} (P : WP a b ν) (s0 : 0 < s) (i 
   ra_int_pos P (Ej_int P.pos s0 i).1 fun _ hx => mul_pos (ed_pos (mul_pos s0 hx)) (rpow_pos_of_pos hx _)
 
 /-- the product law and the derivative of it -/
-lemma ad_prod {a b s : ℝ} {ν : Measure ℝ} (hb : 0 < b) (hab : b < a) (hs : a + b < 1) (P : WP a b ν) (s0 : 0 < s) :
+lemma ad_prod_le {a b s : ℝ} {ν : Measure ℝ} (hb : 0 < b) (hab : b ≤ a) (hs : a + b < 1) (P : WP a b ν) (s0 : 0 < s) :
     s * Tm ν 2 s = Tm ν (1 + a) s * Tr ν b s + Tm ν (1 + b) s * Tr ν a s := by
-  have h := weak_exp P (ad_mom hb hab hs P (by linarith) (by linarith))
-    (ad_mom hb hab hs P (by linarith) (by linarith)) s0
+  have h := weak_exp P (moments_pos hb hab hs P (by linarith) (by linarith))
+    (moments_pos hb hab hs P (by linarith) (by linarith)) s0
   change _ = Tm ν (1 + a) s * Tr ν b s + Tm ν (1 + b) s * Tr ν a s at h
   rw [← h, Tm, ← integral_const_mul]
   refine integral_congr_ae (.of_forall fun x => ?_)
   simp only [rpow_two]; ring
 
-lemma ad_prod' {a b s : ℝ} {ν : Measure ℝ} (hb : 0 < b) (hab : b < a) (hs : a + b < 1) (P : WP a b ν) (s0 : 0 < s) :
+lemma ad_prod'_le {a b s : ℝ} {ν : Measure ℝ} (hb : 0 < b) (hab : b ≤ a) (hs : a + b < 1) (P : WP a b ν) (s0 : 0 < s) :
     s * Tm ν 3 s = Tm ν 2 s + Tm ν (2 + a) s * Tr ν b s + Tm ν (2 + b) s * Tr ν a s
       - 2 * (Tm ν (1 + a) s * Tm ν (1 + b) s) := by
-  have m : ∀ p, 1 ≤ p → p ≤ 3 → HasMom ν p := fun p => ad_mom hb hab hs P
+  have m : ∀ p, 1 ≤ p → p ≤ 3 → HasMom ν p := fun p => moments_pos hb hab hs P
   have d : ∀ p, 1 ≤ p → p ≤ 2 → HasDerivAt (Tm ν p) (-Tm ν (p + 1) s) s := fun p h1 h2 =>
     Tm_deriv P.pos s0 (m p h1 (by linarith)) (m _ (by linarith) (by linarith))
   have L := (hasDerivAt_id s).mul (d 2 (by norm_num) le_rfl)
   have R := ((d (1 + a) (by linarith) (by linarith)).mul (tr_deriv P.pos s0 (m (1 + b) (by linarith) (by linarith)))).add
     ((d (1 + b) (by linarith) (by linarith)).mul (tr_deriv P.pos s0 (m (1 + a) (by linarith) (by linarith))))
   have R' := R.congr_of_eventuallyEq (show (fun s => id s * Tm ν 2 s) =ᶠ[𝓝 s] _ from
-    Filter.eventuallyEq_of_mem (Ioi_mem_nhds s0) fun r (hr : 0 < r) => ad_prod hb hab hs P hr)
+    Filter.eventuallyEq_of_mem (Ioi_mem_nhds s0) fun r (hr : 0 < r) => ad_prod_le hb hab hs P hr)
   have e := L.unique R'
   change _ = -Tm ν (1 + a + 1) s * Tr ν b s + Tm ν (1 + a) s * Tm ν (1 + b) s +
     (-Tm ν (1 + b + 1) s * Tr ν a s + Tm ν (1 + b) s * Tm ν (1 + a) s) at e
@@ -105,12 +105,12 @@ lemma ad_slope {a b p q s : ℝ} {ν : Measure ℝ} (P : WP a b ν) (s0 : 0 < s)
   linarith
 
 /-- a pointwise ceiling for `κ v^{-j}` passes to the transforms -/
-lemma ad_ceil {a b j s K : ℝ} {ν : Measure ℝ} (hb : 0 < b) (hab : b < a) (hs : a + b < 1) (P : WP a b ν)
+lemma ad_ceil_le {a b j s K : ℝ} {ν : Measure ℝ} (hb : 0 < b) (hab : b ≤ a) (hs : a + b < 1) (P : WP a b ν)
     (s0 : 0 < s) (j0 : 0 ≤ j) (j1 : j ≤ 1) (h : ∀ v, 0 < v → ed v ≤ K * v ^ j * k0 v) :
     Tr ν a s * Tr ν b s ≤ K * s ^ j * Tr ν j s := by
-  have ij := ad_mom hb hab hs P (p := 1 + j) (by linarith) (by linarith)
-  have e := transform_eq P (ad_mom hb hab hs P (p := 1 + a) (by linarith) (by linarith))
-    (ad_mom hb hab hs P (p := 1 + b) (by linarith) (by linarith)) s0
+  have ij := moments_pos hb hab hs P (p := 1 + j) (by linarith) (by linarith)
+  have e := transform_eq P (moments_pos hb hab hs P (p := 1 + a) (by linarith) (by linarith))
+    (moments_pos hb hab hs P (p := 1 + b) (by linarith) (by linarith)) s0
   have i1 : Integrable (fun x => ed (s * x)) ν :=
     (Ej_int P.pos s0 (p := 0) (by simpa using P.i1)).1.congr (.of_forall fun x => by simp)
   rw [← e]
@@ -120,14 +120,28 @@ lemma ad_ceil {a b j s K : ℝ} {ν : Measure ℝ} (hb : 0 < b) (hab : b < a) (h
   refine (h _ (mul_pos s0 hx)).trans_eq ?_
   rw [mul_rpow s0.le hx.le]; ring
 
+lemma ad_prod {a b s : ℝ} {ν : Measure ℝ} (hb : 0 < b) (hab : b < a) (hs : a + b < 1) (P : WP a b ν) (s0 : 0 < s) :
+    s * Tm ν 2 s = Tm ν (1 + a) s * Tr ν b s + Tm ν (1 + b) s * Tr ν a s := ad_prod_le hb hab.le hs P s0
+
+lemma ad_prod' {a b s : ℝ} {ν : Measure ℝ} (hb : 0 < b) (hab : b < a) (hs : a + b < 1) (P : WP a b ν) (s0 : 0 < s) :
+    s * Tm ν 3 s = Tm ν 2 s + Tm ν (2 + a) s * Tr ν b s + Tm ν (2 + b) s * Tr ν a s
+      - 2 * (Tm ν (1 + a) s * Tm ν (1 + b) s) := ad_prod'_le hb hab.le hs P s0
+
+lemma ad_ceil {a b j s K : ℝ} {ν : Measure ℝ} (hb : 0 < b) (hab : b < a) (hs : a + b < 1) (P : WP a b ν)
+    (s0 : 0 < s) (j0 : 0 ≤ j) (j1 : j ≤ 1) (h : ∀ v, 0 < v → ed v ≤ K * v ^ j * k0 v) :
+    Tr ν a s * Tr ν b s ≤ K * s ^ j * Tr ν j s := ad_ceil_le hb hab.le hs P s0 j0 j1 h
+
 /-- the chord estimate, for one weight `ρ ≤ j(sx) x^b` -/
-lemma ad_chord {a b s L A : ℝ} {ν : Measure ℝ} {ρ : ℝ → ℝ} (hb : 0 < b) (hab : b < a) (hs : a + b < 1)
+lemma ad_chord {a b s L A : ℝ} {ν : Measure ℝ} {ρ : ℝ → ℝ} (hb : 0 < b) (hab : b ≤ a) (hs : a + b < 1)
     (P : WP a b ν) (s0 : 0 < s) (L0 : 0 < L) (hL : ∀ u, 0 < u → Tr ν b u ≤ u ^ a / L) (mρ : Measurable ρ)
     (hρ : ∀ x, 0 < x → 0 ≤ ρ x ∧ ρ x ≤ k0 (s * x) * x ^ b) (iρ : Integrable ρ ν) (hA : ∫ x, ρ x ∂ν = A)
     (A0 : 0 < A) (iρd : Integrable (fun x => ρ x * x ^ (a - b)) ν) :
     (1 - a) * (1 + (a - b)) / ((1 - b) * Gamma (2 - (a - b))) * A * (A * L / ((2 - a) * s)) ^ ((a - b) / (1 - a))
       ≤ ∫ x, ρ x * x ^ (a - b) ∂ν := by
   have := P.sfin
+  rcases hab.eq_or_lt with rfl | hab'
+  · have n1 : 1 - b ≠ 0 := by linarith
+    simp [hA, n1]
   set d := a - b with hd
   set n := 1 - a with hn
   have d0 : 0 < d := by linarith
@@ -168,7 +182,7 @@ lemma ad_chord {a b s L A : ℝ} {ν : Measure ℝ} {ρ : ℝ → ℝ} (hb : 0 <
     field_simp
   have low : ∀ u, 0 < u → A - s / L * u ^ (-n) ≤ G u / u := by
     intro u u0
-    have ik := Tr_int P.pos u0 (p := b) (ad_mom hb hab hs P (by linarith) (by linarith))
+    have ik := Tr_int P.pos u0 (p := b) (moments_pos hb hab hs P (by linarith) (by linarith))
     have h : ∫ x, (ρ x - s / u * (k0 (u * x) * x ^ b)) ∂ν ≤ ∫ x, k1 (u * x) * w x / u ∂ν := by
       refine integral_mono_ae (iρ.sub (ik.const_mul _)) ((Gint u u0).1.div_const _) (P.pos.mono fun x hx => ?_)
       have ux := mul_pos u0 hx

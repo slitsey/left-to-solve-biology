@@ -1,10 +1,8 @@
 import Mathlib
 open Function Set Filter Topology
 namespace Smol1
-variable {V Y : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [CompleteSpace V]
-  [NormedAddCommGroup Y] [NormedSpace ℝ Y] [CompleteSpace Y]
 
-lemma cp_inj {k : ℕ} {S : V →L[ℝ] Y} {J : (Fin k → ℝ) →L[ℝ] Y} (hS : Injective S) :
+lemma cp_inj {V Y : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup Y] [NormedSpace ℝ Y] {k : ℕ} {S : V →L[ℝ] Y} {J : (Fin k → ℝ) →L[ℝ] Y} (hS : Injective S) :
     Injective (S.coprod J) ↔ Injective (S.range.mkQ ∘ₗ J.toLinearMap) := by
   constructor
   · intro h; rw [← LinearMap.ker_eq_bot, LinearMap.ker_eq_bot']
@@ -19,7 +17,7 @@ lemma cp_inj {k : ℕ} {S : V →L[ℝ] Y} {J : (Fin k → ℝ) →L[ℝ] Y} (hS
       simpa using this)
     subst c0; simp only [map_zero, add_zero] at hc
     simp [hS (hc.trans (map_zero S).symm)]
-lemma cp_sur {k : ℕ} {S : V →L[ℝ] Y} {J : (Fin k → ℝ) →L[ℝ] Y} :
+lemma cp_sur {V Y : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup Y] [NormedSpace ℝ Y] {k : ℕ} {S : V →L[ℝ] Y} {J : (Fin k → ℝ) →L[ℝ] Y} :
     Surjective (S.coprod J) ↔ Surjective (S.range.mkQ ∘ₗ J.toLinearMap) := by
   constructor
   · intro h z; obtain ⟨y, rfl⟩ := S.range.mkQ_surjective z
@@ -30,13 +28,14 @@ lemma cp_sur {k : ℕ} {S : V →L[ℝ] Y} {J : (Fin k → ℝ) →L[ℝ] Y} :
       rw [← Submodule.Quotient.mk_eq_zero, Submodule.Quotient.mk_sub, sub_eq_zero]; simpa using hc.symm
     obtain ⟨v, hv⟩ := this
     exact ⟨(v, c), by rw [ContinuousLinearMap.coprod_apply, show S v = y - J c from hv]; abel⟩
-lemma lift {k : ℕ} (R : Submodule ℝ Y) (L : (Fin k → ℝ) →ₗ[ℝ] Y ⧸ R) :
+lemma lift {Y : Type*} [NormedAddCommGroup Y] [NormedSpace ℝ Y] {k : ℕ} (R : Submodule ℝ Y) (L : (Fin k → ℝ) →ₗ[ℝ] Y ⧸ R) :
     ∃ J : (Fin k → ℝ) →L[ℝ] Y, R.mkQ ∘ₗ J.toLinearMap = L := by
   obtain ⟨g, hg⟩ := Module.projective_lifting_property R.mkQ L R.mkQ_surjective
   exact ⟨g.toContinuousLinearMap, by simpa using hg⟩
 
 /-- Along a norm-continuous path of operators bounded below, the codimension of the range stays constant. -/
-theorem codim_const {k : ℕ} {S : unitInterval → V →L[ℝ] Y} (hc : Continuous S) {δ : ℝ} (δ0 : 0 < δ)
+theorem codim_const {V Y : Type*} [NormedAddCommGroup V] [NormedSpace ℝ V] [NormedAddCommGroup Y] [NormedSpace ℝ Y]
+    [CompleteSpace V] [CompleteSpace Y] {k : ℕ} {S : unitInterval → V →L[ℝ] Y} (hc : Continuous S) {δ : ℝ} (δ0 : 0 < δ)
     (hb : ∀ s v, δ * ‖v‖ ≤ ‖S s v‖) (h0 : ∃ J : (Fin k → ℝ) →L[ℝ] Y, Bijective ((S 0).coprod J)) (s) :
     ∃ J : (Fin k → ℝ) →L[ℝ] Y, Bijective ((S s).coprod J) := by
   have hi : ∀ s, Injective (S s) := fun s => (injective_iff_map_eq_zero _).2 fun v h => by
@@ -105,7 +104,8 @@ theorem codim_const {k : ℕ} {S : unitInterval → V →L[ℝ] Y} (hc : Continu
   exact (this.eq_univ ⟨0, h0⟩ ▸ mem_univ s : s ∈ {s | _})
 /-- Continuity method: bounded below on a closed subspace of finite codimension, bijective at 0 and injective at 1
 gives bijective at 1. -/
-theorem cont_method {X : Type*} [NormedAddCommGroup X] [NormedSpace ℝ X] [CompleteSpace X] {T : unitInterval → X →L[ℝ] Y}
+theorem cont_method {X Y : Type*} [NormedAddCommGroup X] [NormedSpace ℝ X] [CompleteSpace X] [NormedAddCommGroup Y] [NormedSpace ℝ Y]
+    [CompleteSpace Y] {T : unitInterval → X →L[ℝ] Y}
     (hc : Continuous T) {X₀ : Submodule ℝ X} (cl : IsClosed (X₀ : Set X)) [Module.Finite ℝ (X ⧸ X₀)] {δ : ℝ} (δ0 : 0 < δ)
     (hb : ∀ s, ∀ x ∈ X₀, δ * ‖x‖ ≤ ‖T s x‖) (h0 : Bijective (T 0)) (h1 : Injective (T 1)) : Bijective (T 1) := by
   have : CompleteSpace X₀ := cl.completeSpace_coe
@@ -128,5 +128,4 @@ theorem cont_method {X : Type*} [NormedAddCommGroup X] [NormedSpace ℝ X] [Comp
     intro z; obtain ⟨w, hw⟩ := this (q.symm z); exact ⟨w, q.symm.injective hw⟩)
   rw [c] at s
   exact ⟨h1, fun y => let ⟨x, h⟩ := s y; ⟨_, h⟩⟩
-#print axioms cont_method
 end Smol1

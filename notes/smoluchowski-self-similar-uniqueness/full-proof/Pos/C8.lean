@@ -1,5 +1,7 @@
 import Pos.C8b
-import Pos.C8i
+import Pos.Both
+import Pos.C8c
+import Pos.BothScalar
 /-! C8: `.85 ≤ a ≤ .87`, `b ≥ .118` (PAPER.md 4346-4672). -/
 open MeasureTheory Set Filter Topology Real Bio.smoluchowski_self_similar_uniqueness
 namespace Smol1
@@ -337,8 +339,15 @@ theorem C8 {a b : ℝ} (hb : 0 < b) (hab : b < a) (hs : a + b < 1) (h : 0.85 ≤
   have t1 : 1 / a - a < 1 := by
     have := (c8_t h h').1
     linarith
-  exact c8_inj_rank (F := 1.40) hb hab hs b13 (by norm_num) (c8_corr (1 - 20 * (0.87 - a))) h h' kz t1
-    (fun P q u w M pt hlog => c8_pt hb hab hs h h' h2 pt hlog)
+  refine inj_rank_gen (F := 1.40) hb hab hs b13 (by norm_num) (c8_corr (1 - 20 * (0.87 - a))) kz t1 fun φ p t => ?_
+  have pt : ∀ s, ∃ M, Pt a b (Pp a b (dens φ) s) (Qp a b (dens φ) s) (sl a (dens φ) s) (sl b (dens φ) s) M :=
+    fun s => ⟨_, adm hb hab hs p s, fun c0 c1 c00 c10 tan => ⟨ceil_tan hb hab hs p c00 c10 tan s,
+      slope_W hb hab hs p (fun r => ceil_tan hb hab hs p c00 c10 tan r) s⟩⟩
+  have qZ : ∀ s, Qp a b (dens φ) s ≤ 0.423 := fun s => by
+    obtain ⟨M, m⟩ := pt s
+    exact ((q_table m).2.2.2.1 (by linarith) h').1
+  obtain ⟨M, m⟩ := pt t
+  exact (c8_pt hb hab hs h h' h2 m (fun wn => c8_slope_log hb hab hs p qZ t wn)).w
 
 end
 end Smol1

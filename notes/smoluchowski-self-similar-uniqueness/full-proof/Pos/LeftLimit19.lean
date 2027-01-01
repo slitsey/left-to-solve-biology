@@ -28,87 +28,75 @@ lemma Ld_le {x : ℝ} (x0 : 0 < x) : Ld x ≤ (x - 1) ^ 2 / x := by
 lemma Ld_nn {x : ℝ} (x0 : 0 < x) : 0 ≤ Ld x := by
   have := log_le_sub_one_of_pos x0; unfold Ld; linarith
 
+lemma rpow_drop {u : ℝ} (u0 : 0 < u) (i : ℝ) : u ^ (-1 - i) * u = u ^ (-i) := by
+  rw [← rpow_add_one u0.ne']; ring_nf
+
+lemma qb {j u : ℝ} (j0 : 0 < j) (j1 : j < 1) (u0 : 0 < u) (u1 : u ≤ 1/2) :
+    1 + u < (1 - u) ^ (-1 - j) ∧ (1 - u) ^ (-1 - j) ≤ 1 + 8 * u ∧ (1 - u) ^ (-1 - j) ≤ 4 ∧ |log (1 - u)| ≤ 2 * u := by
+  have r0 : 0 < 1 - u := by linarith only [u1]
+  have r1 : 1 - u ≤ 1 := by linarith only [u0]
+  have h1 : (1 - u)⁻¹ ≤ (1 - u) ^ (-1 - j) := by
+    rw [← rpow_neg_one]; exact rpow_le_rpow_of_exponent_ge r0 r1 (by linarith only [j0])
+  have h2 : (1 - u) ^ (-1 - j) ≤ ((1 - u) ^ 2)⁻¹ := by
+    have := rpow_le_rpow_of_exponent_ge r0 r1 (show -2 ≤ -1 - j by linarith only [j1])
+    rwa [rpow_neg r0.le, rpow_two] at this
+  refine ⟨lt_of_lt_of_le ?_ h1, h2.trans ?_, h2.trans ?_, ?_⟩
+  · rw [inv_eq_one_div, lt_div_iff₀ r0]; nlinarith only [u0]
+  · rw [inv_le_iff_one_le_mul₀ (by positivity)]
+    nlinarith only [sq_nonneg u, mul_nonneg u0.le (mul_nonneg (show 0 ≤ 1 - 2 * u by linarith only [u1])
+      (show 0 ≤ 6 - 4 * u by linarith only [u1]))]
+  · rw [inv_le_comm₀ (by positivity) (by norm_num)]; nlinarith only [u1, r0]
+  · rw [abs_of_nonpos (log_nonpos r0.le r1)]
+    have h := one_sub_inv_le_log_of_pos r0
+    have : (1 - u)⁻¹ ≤ 1 + 2 * u := by rw [inv_le_iff_one_le_mul₀ r0]; nlinarith only [u0, u1]
+    linarith only [h, this]
+
+def Lka (q : ℝ × ℝ) (u : ℝ) : ℝ := u ^ (-1 - q.1) + u ^ (-1 - q.2)
+
 /-- elementary facts on the weights on `(0,1/2)` -/
-lemma Lk_facts {q : ℝ × ℝ} (h : 0 < q.2 ∧ q.2 < q.1 ∧ q.1 + q.2 < 1) {u : ℝ} (u0 : 0 < u) (u1 : u < 1/2) :
+lemma Lk_facts {q : ℝ × ℝ} (h : 0 < q.2 ∧ q.2 ≤ q.1 ∧ q.1 + q.2 < 1) {u : ℝ} (u0 : 0 < u) (u1 : u < 1/2) :
     0 < Lk q u ∧ 0 < Lk q u - LN q u ∧ Lk q u - LN q u ≤ 16 * u ^ (-q.1) ∧ Lk q u ≤ 8 * u ^ (-1 - q.1) ∧
-      Lk q u * Lq q (1 - u) ≤ Lk q u := by
+      Lk q u * Lq q (1 - u) ≤ Lk q u ∧ |Lka q u - Lk q u| ≤ 16 * u ^ (-q.1) := by
   obtain ⟨b0, ba, s⟩ := h
-  have a0 : 0 < q.1 := b0.trans ba
+  have a0 : 0 < q.1 := b0.trans_le ba
   have r0 : 0 < 1 - u := by linarith
   have P1 := rpow_pos_of_pos u0 (-1 - q.1)
   have P2 := rpow_pos_of_pos u0 (-1 - q.2)
   have P12 : u ^ (-1 - q.2) ≤ u ^ (-1 - q.1) := rpow_le_rpow_of_exponent_ge u0 (by linarith) (by linarith)
-  have Q : ∀ j : ℝ, 0 < j → j < 1 → (1 + u) ^ (q.1 + q.2) < (1 - u) ^ (-1 - j) ∧
-      (1 - u) ^ (-1 - j) ≤ (1 - u) ^ (-2 : ℝ) := by
-    intro j j0 j1
-    refine ⟨?_, rpow_le_rpow_of_exponent_ge r0 (by linarith) (by linarith)⟩
-    have A : (1 + u) ^ (q.1 + q.2) ≤ 1 + u := by
-      have := rpow_le_rpow_of_exponent_le (show 1 ≤ 1 + u by linarith) s.le
-      rwa [rpow_one] at this
-    have B : (1 - u) ^ (-1 : ℝ) ≤ (1 - u) ^ (-1 - j) :=
-      rpow_le_rpow_of_exponent_ge r0 (by linarith) (by linarith)
-    rw [rpow_neg_one] at B
-    have C : 1 + u < (1 - u)⁻¹ := by
-      rw [inv_eq_one_div, lt_div_iff₀ r0]; nlinarith
-    linarith
-  have two : (1 - u) ^ (-2 : ℝ) = ((1 - u) ^ 2)⁻¹ := by
-    rw [rpow_neg r0.le]; norm_num
-  have le4 : (1 - u) ^ (-2 : ℝ) ≤ 4 := by
-    rw [two, inv_le_comm₀ (by positivity) (by norm_num)]; nlinarith
-  have d8 : (1 - u) ^ (-2 : ℝ) - 1 ≤ 8 * u := by
-    rw [two, sub_le_iff_le_add, inv_le_iff_one_le_mul₀ (by positivity)]
-    nlinarith [mul_nonneg u0.le (show 0 ≤ 6 - 15 * u + 8 * u ^ 2 by nlinarith)]
-  have Qa := Q q.1 a0 (by linarith)
-  have Qb := Q q.2 b0 (by linarith)
+  obtain ⟨a1, a2, a3, -⟩ := qb a0 (by linarith) u0 u1.le
+  obtain ⟨b1, b2, b3, -⟩ := qb b0 (by linarith) u0 u1.le
   have one : 1 ≤ (1 + u) ^ (q.1 + q.2) := one_le_rpow (by linarith) (by linarith)
-  have kp : 0 < Lk q u := by
-    unfold Lk
-    have := rpow_pos_of_pos r0 (-1 - q.2)
-    have := rpow_pos_of_pos r0 (-1 - q.1)
-    positivity
+  have up : ∀ x : ℝ, 0 < x → (1 + x) ^ (q.1 + q.2) ≤ 1 + x := fun x x0 => by
+    simpa using rpow_le_rpow_of_exponent_le (show 1 ≤ 1 + x by linarith) s.le
+  have upu := up u u0
+  have R1 := rpow_pos_of_pos r0 (-1 - q.1)
+  have R2 := rpow_pos_of_pos r0 (-1 - q.2)
+  have kp : 0 < Lk q u := by unfold Lk; positivity
+  -- a combination of the two powers with coefficients at most `8 u`
+  have two : ∀ x y : ℝ, x ≤ 8 * u → 0 ≤ y → y ≤ 8 * u → u ^ (-1 - q.1) * x + u ^ (-1 - q.2) * y ≤ 16 * u ^ (-q.1) :=
+    fun x y hx hy0 hy => by
+      rw [← rpow_drop u0 q.1]
+      linarith only [mul_le_mul_of_nonneg_left hx P1.le, mul_le_mul P12 hy hy0 P1.le]
   have e : Lk q u - LN q u = u ^ (-1 - q.1) * ((1 - u) ^ (-1 - q.2) - (1 + u) ^ (q.1 + q.2))
       + u ^ (-1 - q.2) * ((1 - u) ^ (-1 - q.1) - (1 + u) ^ (q.1 + q.2)) := by
     unfold Lk LN; ring
-  refine ⟨kp, ?_, ?_, ?_, ?_⟩
-  · rw [e]
-    exact add_pos (mul_pos P1 (sub_pos.2 Qb.1)) (mul_pos P2 (sub_pos.2 Qa.1))
-  · rw [e]
-    have x1 : (1 - u) ^ (-1 - q.2) - (1 + u) ^ (q.1 + q.2) ≤ 8 * u := by linarith [Qb.2]
-    have x2 : (1 - u) ^ (-1 - q.1) - (1 + u) ^ (q.1 + q.2) ≤ 8 * u := by linarith [Qa.2]
-    have y : u ^ (-1 - q.1) * u = u ^ (-q.1) := by
-      conv_lhs => arg 2; rw [← rpow_one u]
-      rw [← rpow_add u0]; ring_nf
-    have z1 := mul_le_mul_of_nonneg_left x1 P1.le
-    have z2 := mul_le_mul P12 x2 (sub_pos.2 Qa.1).le P1.le
-    nlinarith [y]
+  refine ⟨kp, ?_, ?_, ?_, mul_le_of_le_one_right kp.le ?_, ?_⟩
+  · rw [e]; exact add_pos (mul_pos P1 (by linarith)) (mul_pos P2 (by linarith))
+  · rw [e]; exact two _ _ (by linarith) (by linarith) (by linarith)
   · unfold Lk
-    have z1 := mul_le_mul_of_nonneg_left (Qb.2.trans le4) P1.le
-    have z2 := mul_le_mul P12 (Qa.2.trans le4) (rpow_nonneg r0.le _) P1.le
-    linarith
-  · refine mul_le_of_le_one_right kp.le ?_
-    unfold Lq
-    have r1 : 1 - u < 1 := by linarith
-    have s1 : 1 - (1 - u) = u := by ring
-    have A : (1 + (1 - u)) ^ (q.1 + q.2) ≤ u ^ (-1 : ℝ) := by
-      have h1 : (1 + (1 - u)) ^ (q.1 + q.2) ≤ 1 + (1 - u) := by
-        have := rpow_le_rpow_of_exponent_le (show 1 ≤ 1 + (1 - u) by linarith) s.le
-        rwa [rpow_one] at this
-      have h2 : 1 + (1 - u) ≤ u ^ (-1 : ℝ) := by
-        rw [rpow_neg_one, inv_eq_one_div, le_div_iff₀ u0]; nlinarith
-      linarith
-    have B : ∀ j : ℝ, 0 < j → (1 + (1 - u)) ^ (q.1 + q.2) ≤ u ^ (-1 - j) := fun j j0 =>
-      A.trans (rpow_le_rpow_of_exponent_ge u0 (by linarith) (by linarith))
-    have R1 := rpow_pos_of_pos r0 (-1 - q.1)
-    have R2 := rpow_pos_of_pos r0 (-1 - q.2)
-    have le : LN q (1 - u) ≤ Lk q (1 - u) := by
-      unfold LN Lk
-      rw [s1]
-      have z1 := mul_le_mul_of_nonneg_left (B q.2 b0) R1.le
-      have z2 := mul_le_mul_of_nonneg_left (B q.1 a0) R2.le
-      nlinarith
-    have pos : 0 < Lk q (1 - u) := by
-      unfold Lk; rw [s1]; positivity
-    exact (div_le_one pos).2 le
+    linarith only [mul_le_mul_of_nonneg_left b3 P1.le, mul_le_mul P12 a3 R1.le P1.le]
+  · have B : ∀ j : ℝ, 0 < j → (1 + (1 - u)) ^ (q.1 + q.2) ≤ u ^ (-1 - j) := fun j j0 => by
+      refine ((up _ r0).trans ?_).trans (rpow_le_rpow_of_exponent_ge u0 (by linarith) (show -1 - j ≤ -1 by linarith))
+      rw [rpow_neg_one, inv_eq_one_div, le_div_iff₀ u0]; nlinarith only [sq_nonneg (u - 1)]
+    have pos : 0 < Lk q (1 - u) := by unfold Lk; rw [sub_sub_cancel]; positivity
+    refine (div_le_one pos).2 ?_
+    unfold LN Lk
+    rw [sub_sub_cancel]
+    linarith only [mul_le_mul_of_nonneg_left (B q.2 b0) R1.le, mul_le_mul_of_nonneg_left (B q.1 a0) R2.le]
+  · have e2 : Lk q u - Lka q u = u ^ (-1 - q.1) * ((1 - u) ^ (-1 - q.2) - 1)
+        + u ^ (-1 - q.2) * ((1 - u) ^ (-1 - q.1) - 1) := by unfold Lk Lka; ring
+    rw [abs_sub_comm, e2, abs_of_nonneg (add_nonneg (mul_nonneg P1.le (by linarith)) (mul_nonneg P2.le (by linarith)))]
+    exact two _ _ (by linarith) (by linarith) (by linarith)
 
 lemma Lq_nn {q : ℝ × ℝ} {u : ℝ} (u0 : 0 ≤ u) (u1 : u ≤ 1) : 0 ≤ Lq q u := by
   have : 0 ≤ 1 - u := by linarith

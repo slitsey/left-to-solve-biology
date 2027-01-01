@@ -33,6 +33,105 @@ lemma Dk_sym {s p q : ℝ} (hp : 0 < p) (hq : 0 < q) :
   unfold Dk
   rw [add_comm q p, e]; field_simp; ring
 
+/-- testing the linearised flux equation with a weight `w`; `D p q` is the mass of `w` between `p` and `p + q` -/
+lemma flux_test {a b : ℝ} {w g φ ξ : ℝ → ℝ} {D : ℝ → ℝ → ℝ} (mw : Measurable w) (mg : Measurable g)
+    (mD : Measurable fun z : ℝ × ℝ => D z.1 z.2) (w0 : ∀ x, 0 < x → 0 ≤ w x) (g0 : ∀ x, 0 < x → 0 ≤ g x)
+    (hD : ∀ p q, 0 < p → 0 < q → IntegrableOn w (Ioo p (p + q)) ∧ ∫ x in Ioo p (p + q), w x = D p q)
+    (hg : ∀ p q, 0 < p → 0 < q → p * D p q + q * D q p ≤ g p * g q)
+    (mφ : Measurable φ) (nn : ∀ x, 0 ≤ φ x) (mξ : Measurable ξ) (l : Lin a b φ ξ)
+    (fa : IntegrableOn (fun x => g x * x ^ a * φ x) (Ioi 0)) (fb : IntegrableOn (fun x => g x * x ^ b * φ x) (Ioi 0))
+    (ga : IntegrableOn (fun x => g x * x ^ a * ξ x) (Ioi 0)) (gb : IntegrableOn (fun x => g x * x ^ b * ξ x) (Ioi 0)) :
+    IntegrableOn (fun z : ℝ × ℝ => (z.1 * D z.1 z.2 + z.2 * D z.2 z.1) *
+      (z.1 ^ a * z.2 ^ b * (ξ z.1 * φ z.2 + φ z.1 * ξ z.2))) (Ioi 0 ×ˢ Ioi 0) ∧
+    ∫ x in Ioi 0, w x * (x ^ 2 * ξ x) = ∫ z in Ioi 0 ×ˢ Ioi 0, (z.1 * D z.1 z.2 + z.2 * D z.2 z.1) *
+      (z.1 ^ a * z.2 ^ b * (ξ z.1 * φ z.2 + φ z.1 * ξ z.2)) := by
+  rw [IntegrableOn, Measure.volume_eq_prod, ← Measure.prod_restrict]
+  set μ : Measure ℝ := volume.restrict (Ioi 0) with hμ
+  have pos2 : ∀ᵐ z ∂μ.prod μ, 0 < z.1 ∧ 0 < z.2 := by
+    rw [hμ, Measure.prod_restrict]
+    exact ae_restrict_of_forall_mem (measurableSet_Ioi.prod measurableSet_Ioi) fun z hz => hz
+  have D0 : ∀ p q, 0 < p → 0 < q → 0 ≤ D p q := fun p q hp hq => by
+    rw [← (hD p q hp hq).2]; exact setIntegral_nonneg measurableSet_Ioo fun x hx => w0 x (hp.trans hx.1)
+  set t : ℝ × ℝ → ℝ := fun z => ξ z.1 * φ z.2 + φ z.1 * ξ z.2 with ht
+  -- each of the two channels is integrable
+  have ch : ∀ {i j : ℝ}, IntegrableOn (fun x => g x * x ^ i * φ x) (Ioi 0) → IntegrableOn (fun x => g x * x ^ j * φ x) (Ioi 0) →
+      IntegrableOn (fun x => g x * x ^ i * ξ x) (Ioi 0) → IntegrableOn (fun x => g x * x ^ j * ξ x) (Ioi 0) →
+      Integrable (fun z : ℝ × ℝ => D z.1 z.2 * (z.1 * (z.1 ^ i * z.2 ^ j) * t z)) (μ.prod μ) := fun {i j} fi fj gi gj => by
+    refine ((gi.norm.mul_prod fj.norm).add (fi.norm.mul_prod gj.norm)).mono' (by
+      simp only [ht]; exact (mD.mul (by fun_prop)).aestronglyMeasurable) ?_
+    filter_upwards [pos2] with z ⟨h1, h2⟩
+    have k := mul_nonneg (rpow_nonneg h1.le i) (rpow_nonneg h2.le j)
+    have le : z.1 * D z.1 z.2 ≤ g z.1 * g z.2 :=
+      (le_add_of_nonneg_right (mul_nonneg h2.le (D0 _ _ h2 h1))).trans (hg _ _ h1 h2)
+    have T : ‖t z‖ ≤ ‖ξ z.1‖ * ‖φ z.2‖ + ‖φ z.1‖ * ‖ξ z.2‖ := (norm_add_le _ _).trans_eq (by rw [norm_mul, norm_mul])
+    have := mul_le_mul (mul_le_mul_of_nonneg_right le k) T (norm_nonneg _)
+      (mul_nonneg (mul_nonneg (g0 _ h1) (g0 _ h2)) k)
+    simp only [Pi.add_apply, norm_mul, norm_of_nonneg (D0 _ _ h1 h2), norm_of_nonneg h1.le, norm_of_nonneg (g0 _ h1),
+      norm_of_nonneg (g0 _ h2), norm_of_nonneg (rpow_nonneg h1.le _), norm_of_nonneg (rpow_nonneg h2.le _)]
+    linarith only [this]
+  have c1 := ch fa fb ga gb
+  have c2 := ch fb fa gb ga
+  have sw : ∀ {i j : ℝ}, (fun z : ℝ × ℝ => D z.swap.1 z.swap.2 * (z.swap.1 * (z.swap.1 ^ i * z.swap.2 ^ j) * t z.swap))
+      = fun z => z.2 * D z.2 z.1 * (z.1 ^ j * z.2 ^ i * t z) := fun {i j} => by
+    funext z; simp only [ht, Prod.fst_swap, Prod.snd_swap]; ring
+  have c2' := c2.swap
+  rw [show (fun z : ℝ × ℝ => D z.1 z.2 * (z.1 * (z.1 ^ b * z.2 ^ a) * t z)) ∘ Prod.swap = _ from sw] at c2'
+  have e : (fun z : ℝ × ℝ => (z.1 * D z.1 z.2 + z.2 * D z.2 z.1) * (z.1 ^ a * z.2 ^ b * t z))
+      = fun z => D z.1 z.2 * (z.1 * (z.1 ^ a * z.2 ^ b) * t z) + z.2 * D z.2 z.1 * (z.1 ^ a * z.2 ^ b * t z) := by
+    funext z; ring
+  rw [e]
+  refine ⟨c1.add c2', ?_⟩
+  have e2 : ∫ z, z.2 * D z.2 z.1 * (z.1 ^ a * z.2 ^ b * t z) ∂μ.prod μ
+      = ∫ z, D z.1 z.2 * (z.1 * (z.1 ^ b * z.2 ^ a) * t z) ∂μ.prod μ := by
+    rw [← sw]; exact integral_prod_swap (μ := μ) (ν := μ) fun z => D z.1 z.2 * (z.1 * (z.1 ^ b * z.2 ^ a) * t z)
+  rw [integral_add c1 c2', e2, ← integral_add c1 c2]
+  -- the two orders of integration
+  set br : ℝ × ℝ → ℝ := fun z => z.1 * kernel a b z.1 z.2 * t z with hbr
+  have Ib : Integrable (fun z => D z.1 z.2 * br z) (μ.prod μ) :=
+    (c1.add c2).congr (ae_of_all _ fun z => by simp only [hbr, kernel, Pi.add_apply]; ring)
+  have mbr : Measurable br := by simp only [hbr, ht, kernel]; fun_prop
+  set F : ℝ → ℝ × ℝ → ℝ := fun x z => (Ioo z.1 (z.1 + z.2)).indicator (fun x => w x * br z) x with hF
+  have mF : Measurable (Function.uncurry F) := (show Measurable fun p : ℝ × ℝ × ℝ => w p.1 * br p.2 by fun_prop).indicator
+    ((measurableSet_lt (measurable_fst.comp measurable_snd) measurable_fst).inter
+      (measurableSet_lt measurable_fst (by fun_prop)) : MeasurableSet {p : ℝ × ℝ × ℝ | p.2.1 < p.1 ∧ p.1 < p.2.1 + p.2.2})
+  have inner : ∀ c : ℝ, ∀ z : ℝ × ℝ, 0 < z.1 → 0 < z.2 → Integrable ((Ioo z.1 (z.1 + z.2)).indicator fun x => w x * c) μ ∧
+      ∫ x, (Ioo z.1 (z.1 + z.2)).indicator (fun x => w x * c) x ∂μ = D z.1 z.2 * c := fun c z h1 h2 => by
+    have e : μ.restrict (Ioo z.1 (z.1 + z.2)) = volume.restrict (Ioo z.1 (z.1 + z.2)) := by
+      exact Measure.restrict_restrict_of_subset fun x hx => h1.trans hx.1
+    constructor
+    · rw [integrable_indicator_iff measurableSet_Ioo, IntegrableOn, e]; exact (hD _ _ h1 h2).1.mul_const c
+    · rw [integral_indicator measurableSet_Ioo, e, integral_mul_const, (hD _ _ h1 h2).2]
+  have T : Integrable (Function.uncurry F) (μ.prod (μ.prod μ)) := by
+    rw [integrable_prod_iff' mF.aestronglyMeasurable]
+    refine ⟨pos2.mono fun z hz => (inner (br z) z hz.1 hz.2).1, Ib.norm.congr (pos2.mono fun z hz => ?_)⟩
+    show ‖D z.1 z.2 * br z‖ = ∫ x, ‖Function.uncurry F (x, z)‖ ∂μ
+    rw [norm_mul, norm_of_nonneg (D0 _ _ hz.1 hz.2), ← (inner ‖br z‖ z hz.1 hz.2).2]
+    refine integral_congr_ae (ae_restrict_of_forall_mem measurableSet_Ioi fun x hx => ?_)
+    simp only [Function.uncurry, hF, indicator_apply]
+    split_ifs
+    · rw [norm_mul (w x), norm_of_nonneg (w0 x hx)]
+    · rw [norm_zero]
+  have L : ∫ x, w x * (x ^ 2 * ξ x) ∂μ = ∫ x, ∫ z, F x z ∂μ.prod μ ∂μ := by
+    refine integral_congr_ae ?_
+    filter_upwards [l] with x hx
+    have mC : MeasurableSet (crossing x) := (measurableSet_lt measurable_const measurable_fst).inter
+      ((measurableSet_lt measurable_fst measurable_const).inter (measurableSet_lt (by fun_prop) measurable_snd))
+    have R : ∫ z, (crossing x).indicator br z ∂μ.prod μ = ∫ p in crossing x, br p := by
+      rw [integral_indicator mC, hμ, Measure.prod_restrict, Measure.restrict_restrict mC, ← Measure.volume_eq_prod,
+        inter_eq_self_of_subset_left]
+      rintro ⟨p, q⟩ ⟨h1, h2, h3⟩
+      exact ⟨h1, show 0 < q by simp only at h2 h3; linarith⟩
+    rw [hx, ← R, ← integral_const_mul]
+    refine integral_congr_ae (pos2.mono fun z hz => ?_)
+    have iff : z ∈ crossing x ↔ x ∈ Ioo z.1 (z.1 + z.2) :=
+      ⟨fun h => ⟨h.2.1, by linarith only [h.2.2]⟩, fun h => ⟨hz.1, h.1, by linarith only [h.2]⟩⟩
+    by_cases h : z ∈ crossing x
+    · simp only [hF, indicator_of_mem h, indicator_of_mem (iff.1 h)]
+    · simp only [hF, indicator_of_notMem h, indicator_of_notMem (mt iff.2 h), mul_zero]
+  rw [L, integral_integral_swap T]
+  refine integral_congr_ae (pos2.mono fun z hz => ((inner (br z) z hz.1 hz.2).2).trans ?_)
+  simp only [hbr, kernel]; ring
+
 lemma prodlaw {a b s : ℝ} {φ ξ : ℝ → ℝ} (hs : 0 < s) (mφ : Measurable φ) (nn : ∀ x, 0 ≤ φ x) (mξ : Measurable ξ)
     (l : Lin a b φ ξ)
     (fa : IntegrableOn (fun x => (1 - exp (-(s * x))) * x ^ a * φ x) (Ioi 0))
@@ -42,162 +141,25 @@ lemma prodlaw {a b s : ℝ} {φ ξ : ℝ → ℝ} (hs : 0 < s) (mφ : Measurable
     ∫ x in Ioi 0, Jf (s * x) * ξ x
       = (∫ x in Ioi 0, (1 - exp (-(s * x))) * x ^ a * ξ x) * (∫ x in Ioi 0, (1 - exp (-(s * x))) * x ^ b * φ x)
       + (∫ x in Ioi 0, (1 - exp (-(s * x))) * x ^ b * ξ x) * (∫ x in Ioi 0, (1 - exp (-(s * x))) * x ^ a * φ x) := by
-  set μ : Measure ℝ := volume.restrict (Ioi 0) with hμ
-  set pr := μ.prod μ with hpr
-  have pos2 : ∀ᵐ z ∂pr, 0 < z.1 ∧ 0 < z.2 := by
-    rw [hpr, hμ, Measure.prod_restrict]
-    exact ae_restrict_of_forall_mem (measurableSet_Ioi.prod measurableSet_Ioi) fun z hz => hz
-  set br : ℝ × ℝ → ℝ := fun z => z.1 * kernel a b z.1 z.2 * (ξ z.1 * φ z.2 + φ z.1 * ξ z.2) with hbr
-  set S : Set (ℝ × ℝ × ℝ) := {w | w.2.1 < w.1 ∧ w.1 < w.2.1 + w.2.2} with hS
-  have mS : MeasurableSet S := (measurableSet_lt (measurable_fst.comp measurable_snd) measurable_fst).inter
-    (measurableSet_lt measurable_fst (by fun_prop))
-  set F : ℝ → ℝ × ℝ → ℝ := fun x z => S.indicator (fun w => Jf (s * w.1) / w.1 ^ 2 * br w.2) (x, z) with hF
-  have mbr : Measurable br := by simp only [hbr, kernel]; fun_prop
-  have mF : Measurable (Function.uncurry F) := by
-    have : Measurable (fun w : ℝ × ℝ × ℝ => Jf (s * w.1) / w.1 ^ 2 * br w.2) := by unfold Jf; fun_prop
-    exact this.indicator mS
-  -- the two orders
-  have Fx : ∀ z : ℝ × ℝ, (fun x => F x z) = (Ioo z.1 (z.1 + z.2)).indicator (fun x => Jf (s * x) / x ^ 2 * br z) := fun z => by
-    funext x; rfl
-  have inner : ∀ᵐ z ∂pr, Integrable (fun x => F x z) μ ∧ ∫ x, F x z ∂μ = Dk s z.1 z.2 * br z ∧
-      ∫ x, ‖F x z‖ ∂μ = Dk s z.1 z.2 * ‖br z‖ := by
-    filter_upwards [pos2] with z hz
-    obtain ⟨h1, h2⟩ := hz
-    have sub : Ioo z.1 (z.1 + z.2) ⊆ Ioi 0 := fun x hx => h1.trans hx.1
-    have D := Dk_int hs h1 h2
-    have I : ∀ c : ℝ, Integrable ((Ioo z.1 (z.1 + z.2)).indicator (fun x => Jf (s * x) / x ^ 2 * c)) μ ∧
-        ∫ x, (Ioo z.1 (z.1 + z.2)).indicator (fun x => Jf (s * x) / x ^ 2 * c) x ∂μ = Dk s z.1 z.2 * c := fun c => by
-      have e : μ.restrict (Ioo z.1 (z.1 + z.2)) = volume.restrict (Ioo z.1 (z.1 + z.2)) := by
-        rw [hμ, Measure.restrict_restrict measurableSet_Ioo, inter_eq_self_of_subset_left sub]
-      constructor
-      · rw [integrable_indicator_iff measurableSet_Ioo, IntegrableOn, e]; exact (D.1.mono_set Ioo_subset_Ioc_self).mul_const c
-      · rw [integral_indicator measurableSet_Ioo, e, integral_mul_const, ← integral_Ioc_eq_integral_Ioo, D.2]
-    refine ⟨Fx z ▸ (I _).1, by rw [Fx z]; exact (I _).2, ?_⟩
-    have n : (fun x => ‖F x z‖) = (Ioo z.1 (z.1 + z.2)).indicator (fun x => Jf (s * x) / x ^ 2 * ‖br z‖) := by
-      funext x
-      rw [congrFun (Fx z) x, norm_indicator_eq_indicator_norm]
-      by_cases hx : x ∈ Ioo z.1 (z.1 + z.2)
-      · rw [indicator_of_mem hx, indicator_of_mem hx, norm_mul,
-          norm_of_nonneg (div_nonneg (Jf_nn (mul_nonneg hs.le (sub hx).out.le)) (sq_nonneg _))]
-      · rw [indicator_of_notMem hx, indicator_of_notMem hx]
-    rw [n]; exact (I _).2
-  set gp : ℝ → ℝ → ℝ := fun j x => (1 - exp (-(s * x))) * x ^ j * φ x with hgp
-  set gx : ℝ → ℝ → ℝ := fun j x => (1 - exp (-(s * x))) * x ^ j * ξ x with hgx
-  have g0' : ∀ x : ℝ, 0 < x → 0 ≤ 1 - exp (-(s * x)) := fun x hx =>
-    sub_nonneg.2 (exp_le_one_iff.2 (neg_nonpos.2 (mul_pos hs hx).le))
-  have M : Integrable (fun z : ℝ × ℝ => |gx a z.1| * |gp b z.2| + |gp a z.1| * |gx b z.2|
-      + |gx b z.1| * |gp a z.2| + |gp b z.1| * |gx a z.2|) pr :=
-    (((ga.abs.mul_prod fb.abs).add (fa.abs.mul_prod gb.abs)).add (gb.abs.mul_prod fa.abs)).add (fb.abs.mul_prod ga.abs)
-  have bound : ∀ᵐ z ∂pr, Dk s z.1 z.2 * ‖br z‖ ≤ |gx a z.1| * |gp b z.2| + |gp a z.1| * |gx b z.2|
-      + |gx b z.1| * |gp a z.2| + |gp b z.1| * |gx a z.2| ∧ 0 ≤ Dk s z.1 z.2 := by
-    filter_upwards [pos2] with z hz
-    obtain ⟨h1, h2⟩ := hz
-    have D0 : ∀ p q : ℝ, 0 < p → 0 < q → 0 ≤ Dk s p q := fun p q hp hq => by
-      rw [← (Dk_int hs hp hq).2]
-      exact setIntegral_nonneg measurableSet_Ioc fun x hx =>
-        div_nonneg (Jf_nn (mul_nonneg hs.le (hp.trans hx.1).le)) (sq_nonneg _)
-    refine ⟨?_, D0 _ _ h1 h2⟩
-    have le : z.1 * Dk s z.1 z.2 ≤ (1 - exp (-(s * z.1))) * (1 - exp (-(s * z.2))) := by
-      rw [← Dk_sym h1 h2]; exact le_add_of_nonneg_right (mul_nonneg h2.le (D0 _ _ h2 h1))
-    have k0 : 0 ≤ kernel a b z.1 z.2 := add_nonneg (mul_nonneg (rpow_nonneg h1.le _) (rpow_nonneg h2.le _))
-      (mul_nonneg (rpow_nonneg h1.le _) (rpow_nonneg h2.le _))
-    have t : |ξ z.1 * φ z.2 + φ z.1 * ξ z.2| ≤ |ξ z.1| * φ z.2 + φ z.1 * |ξ z.2| := by
-      refine (abs_add_le _ _).trans_eq ?_
-      rw [abs_mul, abs_mul, abs_of_nonneg (nn _), abs_of_nonneg (nn _)]
-    have n : ‖br z‖ = z.1 * kernel a b z.1 z.2 * |ξ z.1 * φ z.2 + φ z.1 * ξ z.2| := by
-      simp only [hbr, Real.norm_eq_abs, abs_mul, abs_of_nonneg h1.le, abs_of_nonneg k0]
-    have G1 := g0' _ h1
-    have G2 := g0' _ h2
-    have ax : ∀ (j : ℝ) (x : ℝ), 0 < x → |gx j x| = (1 - exp (-(s * x))) * x ^ j * |ξ x| := fun j x hx => by
-      simp only [hgx, abs_mul, abs_of_nonneg (g0' x hx), abs_of_nonneg (rpow_nonneg hx.le j)]
-    have ap : ∀ (j : ℝ) (x : ℝ), 0 < x → |gp j x| = (1 - exp (-(s * x))) * x ^ j * φ x := fun j x hx => by
-      simp only [hgp, abs_mul, abs_of_nonneg (g0' x hx), abs_of_nonneg (rpow_nonneg hx.le j), abs_of_nonneg (nn x)]
-    rw [n, ax a _ h1, ax b _ h1, ax a _ h2, ax b _ h2, ap a _ h1, ap b _ h1, ap a _ h2, ap b _ h2]
-    calc Dk s z.1 z.2 * (z.1 * kernel a b z.1 z.2 * |ξ z.1 * φ z.2 + φ z.1 * ξ z.2|)
-        = (z.1 * Dk s z.1 z.2) * (kernel a b z.1 z.2 * |ξ z.1 * φ z.2 + φ z.1 * ξ z.2|) := by ring
-      _ ≤ ((1 - exp (-(s * z.1))) * (1 - exp (-(s * z.2))))
-            * (kernel a b z.1 z.2 * (|ξ z.1| * φ z.2 + φ z.1 * |ξ z.2|)) :=
-          mul_le_mul le (mul_le_mul_of_nonneg_left t k0) (mul_nonneg k0 (abs_nonneg _)) (mul_nonneg G1 G2)
-      _ = _ := by unfold kernel; ring
-  have mDb : AEStronglyMeasurable (fun z : ℝ × ℝ => Dk s z.1 z.2 * br z) pr := by
-    refine Measurable.aestronglyMeasurable ?_
-    unfold Dk; fun_prop
-  have I : Integrable (fun z : ℝ × ℝ => Dk s z.1 z.2 * br z) pr := by
-    refine M.mono' mDb ?_
-    filter_upwards [bound] with z hz
-    rw [norm_mul, norm_of_nonneg hz.2]; exact hz.1
-  have T : Integrable (Function.uncurry F) (μ.prod pr) := by
-    rw [integrable_prod_iff' mF.aestronglyMeasurable]
-    refine ⟨inner.mono fun z hz => hz.1, M.mono' (mF.aestronglyMeasurable.norm.prod_swap.integral_prod_right') ?_⟩
-    filter_upwards [bound, inner] with z hz hi
-    rw [norm_of_nonneg (integral_nonneg fun _ => norm_nonneg _)]
-    exact hi.2.2.le.trans hz.1
-  have L : ∫ x, Jf (s * x) * ξ x ∂μ = ∫ z, Dk s z.1 z.2 * br z ∂pr := by
-    have e : ∀ᵐ x ∂μ, Jf (s * x) * ξ x = ∫ z, F x z ∂pr := by
-      filter_upwards [l, ae_restrict_mem measurableSet_Ioi] with x hx (x0 : 0 < x)
-      have mC : MeasurableSet (crossing x) := by
-        unfold crossing
-        exact ((measurableSet_lt measurable_const measurable_fst).inter
-          ((measurableSet_lt measurable_fst measurable_const).inter (measurableSet_lt (by fun_prop) measurable_snd)))
-      have R : ∫ p in crossing x, br p = ∫ z, (crossing x).indicator br z ∂pr := by
-        rw [integral_indicator mC, hpr, hμ, Measure.prod_restrict, Measure.restrict_restrict mC, ← Measure.volume_eq_prod,
-          inter_eq_self_of_subset_left]
-        rintro ⟨p, q⟩ ⟨h1, h2, h3⟩
-        exact ⟨h1, show 0 < q by simp only at h2 h3; linarith⟩
-      have Fe : (fun z => F x z) =ᵐ[pr] fun z => Jf (s * x) / x ^ 2 * (crossing x).indicator br z := by
-        filter_upwards [pos2] with z hz
-        have iff : (x, z) ∈ S ↔ z ∈ crossing x := by
-          constructor
-          · rintro ⟨h1, h2⟩
-            have h1' : z.1 < x := h1
-            have h2' : x < z.1 + z.2 := h2
-            exact ⟨hz.1, h1', by linarith⟩
-          · rintro ⟨_, h1, h2⟩
-            exact ⟨h1, show x < z.1 + z.2 by linarith⟩
-        simp only [hF]
-        by_cases h : z ∈ crossing x
-        · rw [indicator_of_mem (iff.2 h), indicator_of_mem h]
-        · rw [indicator_of_notMem (mt iff.1 h), indicator_of_notMem h, mul_zero]
-      have x2 : x ^ 2 ≠ 0 := pow_ne_zero _ x0.ne'
-      rw [integral_congr_ae Fe, integral_const_mul, ← R, ← hx]
-      field_simp
-    rw [integral_congr_ae e, integral_integral_swap T]
-    exact integral_congr_ae (inner.mono fun z hz => hz.2.1)
-  -- symmetrisation
-  have I' : Integrable (fun z : ℝ × ℝ => Dk s z.2 z.1 * br z.swap) pr := I.swap
-  have sw : ∫ z, Dk s z.2 z.1 * br z.swap ∂pr = ∫ z, Dk s z.1 z.2 * br z ∂pr :=
-    integral_prod_swap (μ := μ) (ν := μ) fun z => Dk s z.1 z.2 * br z
-  have A : Integrable (fun z : ℝ × ℝ => gx a z.1 * gp b z.2) pr := ga.mul_prod fb
-  have B : Integrable (fun z : ℝ × ℝ => gp a z.1 * gx b z.2) pr := fa.mul_prod gb
-  have C : Integrable (fun z : ℝ × ℝ => gx b z.1 * gp a z.2) pr := gb.mul_prod fa
-  have D : Integrable (fun z : ℝ × ℝ => gp b z.1 * gx a z.2) pr := fb.mul_prod ga
-  have AB : Integrable (fun z : ℝ × ℝ => gx a z.1 * gp b z.2 + gp a z.1 * gx b z.2) pr := A.add B
-  have ABC : Integrable (fun z : ℝ × ℝ => gx a z.1 * gp b z.2 + gp a z.1 * gx b z.2 + gx b z.1 * gp a z.2) pr := AB.add C
-  have two : (∫ z, Dk s z.1 z.2 * br z ∂pr) + (∫ z, Dk s z.1 z.2 * br z ∂pr)
-      = ∫ z, (gx a z.1 * gp b z.2 + gp a z.1 * gx b z.2 + gx b z.1 * gp a z.2 + gp b z.1 * gx a z.2) ∂pr := by
-    nth_rewrite 2 [← sw]
-    rw [← integral_add I I']
-    refine integral_congr_ae ?_
-    filter_upwards [pos2] with z hz
-    have h := Dk_sym (s := s) hz.1 hz.2
-    simp only [hbr, hgx, hgp, Prod.fst_swap, Prod.snd_swap, kernel]
-    linear_combination ((z.1 ^ a * z.2 ^ b + z.1 ^ b * z.2 ^ a) * (ξ z.1 * φ z.2 + φ z.1 * ξ z.2)) * h
-  rw [integral_add ABC D, integral_add AB C, integral_add A B] at two
-  have pm : ∀ f g : ℝ → ℝ, ∫ z, f z.1 * g z.2 ∂pr = (∫ x, f x ∂μ) * ∫ x, g x ∂μ := fun f g => integral_prod_mul f g
-  rw [pm (gx a), pm (gp a), pm (gx b), pm (gp b), ← L] at two
-  simp only [hgx, hgp] at two
-  linarith
-
+  have T := (flux_test (w := fun x => Jf (s * x) / x ^ 2) (g := fun x => 1 - exp (-(s * x))) (D := Dk s)
+    (by unfold Jf; fun_prop) (by fun_prop) (by unfold Dk; fun_prop)
+    (fun x hx => div_nonneg (Jf_nn (mul_pos hs hx).le) (sq_nonneg _))
+    (fun x hx => sub_nonneg.2 (exp_le_one_iff.2 (neg_nonpos.2 (mul_pos hs hx).le)))
+    (fun p q hp hq => ⟨(Dk_int hs hp hq).1.mono_set Ioo_subset_Ioc_self, by
+      rw [← integral_Ioc_eq_integral_Ioo]; exact (Dk_int hs hp hq).2⟩)
+    (fun p q hp hq => (Dk_sym hp hq).le) mφ nn mξ l fa fb ga gb).2
+  have e : ∫ x in Ioi 0, Jf (s * x) / x ^ 2 * (x ^ 2 * ξ x) = ∫ x in Ioi 0, Jf (s * x) * ξ x :=
+    setIntegral_congr_fun measurableSet_Ioi fun x (hx : 0 < x) => by field_simp
+  rw [e, setIntegral_congr_fun (measurableSet_Ioi.prod measurableSet_Ioi) fun z (hz : 0 < z.1 ∧ 0 < z.2) =>
+    (show _ = (1 - exp (-(s * z.1))) * z.1 ^ a * ξ z.1 * ((1 - exp (-(s * z.2))) * z.2 ^ b * φ z.2)
+      + (1 - exp (-(s * z.1))) * z.1 ^ a * φ z.1 * ((1 - exp (-(s * z.2))) * z.2 ^ b * ξ z.2) by
+      rw [Dk_sym hz.1 hz.2]; ring), Measure.volume_eq_prod, ← Measure.prod_restrict,
+    integral_add (ga.mul_prod fb) (fa.mul_prod gb),
+    integral_prod_mul (fun x => (1 - exp (-(s * x))) * x ^ a * ξ x) (fun x => (1 - exp (-(s * x))) * x ^ b * φ x),
+    integral_prod_mul (fun x => (1 - exp (-(s * x))) * x ^ a * φ x) (fun x => (1 - exp (-(s * x))) * x ^ b * ξ x)] at T
+  rw [T]; ring
 
 /-! ### transforms of a signed density -/
-lemma Sm_cont {g U : ℝ → ℝ} {C : ℝ} (ig : IntegrableOn g (Ioi 0)) (cU : Continuous U) (b : ∀ z, |U z| ≤ C) :
-    Continuous (Sm g U) := by
-  refine continuous_of_dominated (bound := fun x => |g x| * C)
-    (fun t => ig.aestronglyMeasurable.mul (cU.measurable.comp (by fun_prop)).aestronglyMeasurable)
-    (fun t => .of_forall fun x => ?_) (ig.abs.mul_const C) (.of_forall fun x => by fun_prop)
-  rw [norm_mul, Real.norm_eq_abs, Real.norm_eq_abs]
-  exact mul_le_mul_of_nonneg_left (b _) (abs_nonneg _)
-
 /-- `∫ Sm g U = (∫ U)(∫ g)` -/
 lemma Sm_line {g U : ℝ → ℝ} (mg : Measurable g) (ig : IntegrableOn g (Ioi 0)) (cU : Continuous U) (iU : Integrable U)
     (U0 : ∀ z, 0 ≤ U z) : Integrable (Sm g U) ∧ ∫ t, Sm g U t = (∫ z, U z) * ∫ x in Ioi 0, g x := by
@@ -325,143 +287,6 @@ lemma Gd.tilt {m n C τ : ℝ} {f : ℝ → ℝ} (g : Gd m n C f) : Gd (m - τ) 
     rw [mul_left_comm, ← exp_add]; congr 2; ring
   · refine (mul_le_mul_of_nonneg_left (g.r t) (exp_pos _).le).trans_eq ?_
     rw [mul_left_comm, ← exp_add]; congr 2; ring
-
-/-- the integrability behind `Cv j f t` -/
-structure Cg (j : ℝ) (f : ℝ → ℝ) : Prop where
-  c : Continuous f
-  iL : ∀ t, IntegrableOn (fun y => exp (-(1 * y)) * f (t - y)) (Ioi 0)
-  iR : ∀ (r t : ℝ), 0 ≤ r → IntegrableOn (fun y => exp (-(r * y)) * f (t + y)) (Ioi 0)
-  S : ∀ t, Summable (fun k : ℕ => hc j (k + 1) * Rf (k + 1) f t)
-
-lemma Gd.cg {m n C j : ℝ} {f : ℝ → ℝ} (g : Gd m n C f) (m0 : 0 < m) (n0 : 0 < n)
-    (S : ∀ t, Summable (fun k : ℕ => hc j (k + 1) * Rf (k + 1) f t)) : Cg j f := by
-  have c := g.c
-  have i := g.int m0 n0
-  refine ⟨c, fun t => ?_, fun r t r0 => ?_, S⟩
-  · exact (integrableOn_exp_neg_Ioi 0).mul_bdd (g := fun y => f (t - y)) (c := C) (Continuous.aestronglyMeasurable (by fun_prop))
-      (.of_forall fun y => g.bdd m0 n0 _) |>.congr (.of_forall fun y => by simp only [one_mul])
-  · refine ((i.comp_add_left t).integrableOn).bdd_mul (c := 1) (Continuous.aestronglyMeasurable (by fun_prop))
-      (ae_restrict_of_forall_mem measurableSet_Ioi fun y (hy : 0 < y) => ?_)
-    rw [norm_of_nonneg (exp_pos _).le, exp_le_one_iff, neg_nonpos]
-    exact mul_nonneg r0 hy.le
-
-lemma Cv_lin {j c : ℝ} {f g : ℝ → ℝ} (F : Cg j f) (G : Cg j g) (t : ℝ) :
-    Summable (fun k : ℕ => hc j (k + 1) * Rf (k + 1) (fun s => f s + c * g s) t) ∧
-    Cv j (fun s => f s + c * g s) t = Cv j f t + c * Cv j g t := by
-  have L : Lf 1 (fun s => f s + c * g s) t = Lf 1 f t + c * Lf 1 g t := by
-    unfold Lf
-    rw [← integral_const_mul, ← integral_add (F.iL t) ((G.iL t).const_mul c)]
-    exact integral_congr_ae (.of_forall fun y => by ring)
-  have R : ∀ r : ℝ, 0 ≤ r → Rf r (fun s => f s + c * g s) t = Rf r f t + c * Rf r g t := fun r r0 => by
-    unfold Rf
-    rw [← integral_const_mul, ← integral_add (F.iR r t r0) ((G.iR r t r0).const_mul c)]
-    exact integral_congr_ae (.of_forall fun y => by ring)
-  have e : (fun k : ℕ => hc j (k + 1) * Rf (k + 1) (fun s => f s + c * g s) t)
-      = fun k : ℕ => hc j (k + 1) * Rf (k + 1) f t + c * (hc j (k + 1) * Rf (k + 1) g t) := by
-    funext k; rw [R _ (by positivity)]; ring
-  refine ⟨e ▸ (F.S t).add ((G.S t).mul_left c), ?_⟩
-  unfold Cv
-  rw [e, (F.S t).tsum_add ((G.S t).mul_left c), tsum_mul_left, L, R 0 le_rfl]
-  ring
-
-/-- `|f'| ≤ 2 f` lets one differentiate the recovery operator -/
-lemma shift_bd {f f' : ℝ → ℝ} (d : ∀ t, HasDerivAt f (f' t) t) (b : ∀ t, |f' t| ≤ 2 * f t) (z w : ℝ) :
-    f z ≤ exp (2 * |z - w|) * f w := by
-  have d2 : ∀ c t : ℝ, HasDerivAt (fun t => f t * exp (c * t)) ((f' t + c * f t) * exp (c * t)) t := fun c t => by
-    refine ((d t).mul ((hasDerivAt_id t).const_mul c).exp).congr_deriv ?_
-    simp only [id]; ring
-  have A : Antitone (fun t => f t * exp (-2 * t)) := by
-    refine antitone_of_hasDerivAt_nonpos (d2 (-2)) fun t => mul_nonpos_of_nonpos_of_nonneg ?_ (exp_pos _).le
-    have := (abs_le.1 (b t)).2; linarith
-  have M : Monotone (fun t => f t * exp (2 * t)) := by
-    refine monotone_of_hasDerivAt_nonneg (d2 2) fun t => mul_nonneg ?_ (exp_pos _).le
-    have := (abs_le.1 (b t)).1; linarith
-  have f0 : ∀ t, 0 ≤ f t := fun t => by have := (abs_nonneg _).trans (b t); linarith
-  rcases le_total z w with h | h
-  · have m : f z * exp (2 * z) ≤ f w * exp (2 * w) := M h
-    rw [abs_of_nonpos (by linarith : z - w ≤ 0)]
-    refine le_of_mul_le_mul_right (m.trans_eq ?_) (exp_pos (2 * z))
-    rw [mul_right_comm, ← exp_add, mul_comm]; congr 2; ring
-  · have m : f z * exp (-2 * z) ≤ f w * exp (-2 * w) := A h
-    rw [abs_of_nonneg (by linarith : 0 ≤ z - w)]
-    refine le_of_mul_le_mul_right (m.trans_eq ?_) (exp_pos (-2 * z))
-    rw [mul_right_comm, ← exp_add, mul_comm]; congr 2; ring
-
-lemma conv_deriv {f f' w : ℝ → ℝ} {σ : ℝ} (cf : Continuous f) (mf' : Measurable f') (d : ∀ t, HasDerivAt f (f' t) t)
-    (b : ∀ t, |f' t| ≤ 2 * f t) (cw : Continuous w) (w0 : ∀ y, 0 ≤ w y)
-    (i : ∀ t, IntegrableOn (fun y => w y * f (t + σ * y)) (Ioi 0)) (t : ℝ) :
-    HasDerivAt (fun t => ∫ y in Ioi 0, w y * f (t + σ * y)) (∫ y in Ioi 0, w y * f' (t + σ * y)) t := by
-  refine (hasDerivAt_integral_of_dominated_loc_of_deriv_le (F := fun x y => w y * f (x + σ * y))
-    (F' := fun x y => w y * f' (x + σ * y)) (bound := fun y => 2 * exp 2 * (w y * f (t + σ * y)))
-    (Metric.ball_mem_nhds t one_pos) (.of_forall fun x => (by fun_prop : Continuous _).aestronglyMeasurable) (i t)
-    (cw.measurable.mul (mf'.comp (by fun_prop))).aestronglyMeasurable (.of_forall fun y x hx => ?_) ((i t).const_mul _)
-    (.of_forall fun y x _ => ((d (x + σ * y)).comp_add_const x (σ * y)).const_mul (w y))).2
-  rw [norm_mul, norm_of_nonneg (w0 y), Real.norm_eq_abs]
-  have f0 : ∀ t, 0 ≤ f t := fun t => by have := (abs_nonneg _).trans (b t); linarith
-  have h := shift_bd d b (x + σ * y) (t + σ * y)
-  have e : |x + σ * y - (t + σ * y)| ≤ 1 := by
-    rw [add_sub_add_right_eq_sub]; exact (Metric.mem_ball.1 hx).le
-  have h' : f (x + σ * y) ≤ exp 2 * f (t + σ * y) :=
-    h.trans (mul_le_mul_of_nonneg_right (exp_le_exp.2 (by linarith)) (f0 _))
-  refine (mul_le_mul_of_nonneg_left ((b _).trans (mul_le_mul_of_nonneg_left h' zero_le_two)) (w0 y)).trans_eq ?_
-  ring
-
-lemma Cv_deriv {j : ℝ} (j0 : 0 < j) (j1 : j < 1) {f f' : ℝ → ℝ} (F : Cg j f) (cf' : Continuous f')
-    (d : ∀ t, HasDerivAt f (f' t) t) (b : ∀ t, |f' t| ≤ 2 * f t) :
-    Cg j f' ∧ ∀ t, HasDerivAt (Cv j f) (Cv j f' t) t := by
-  have mf' := cf'.measurable
-  have f0 : ∀ t, 0 ≤ f t := fun t => by have := (abs_nonneg _).trans (b t); linarith
-  have dom : ∀ (g : ℝ → ℝ) (w : ℝ → ℝ), Continuous g → Continuous w → (∀ y, 0 ≤ w y) → (∀ y, |f' (g y)| ≤ 2 * f (g y)) →
-      IntegrableOn (fun y => w y * f (g y)) (Ioi 0) → IntegrableOn (fun y => w y * f' (g y)) (Ioi 0) := fun g w cg cw w0 h i => by
-    refine (i.const_mul 2).mono' (cw.mul (cf'.comp cg)).aestronglyMeasurable (.of_forall fun y => ?_)
-    rw [norm_mul, norm_of_nonneg (w0 y), Real.norm_eq_abs, mul_left_comm]
-    exact mul_le_mul_of_nonneg_left (h y) (w0 y)
-  have iL' : ∀ t, IntegrableOn (fun y => exp (-(1 * y)) * f' (t - y)) (Ioi 0) := fun t =>
-    dom (fun y => t - y) (fun y => exp (-(1 * y))) (by fun_prop) (by fun_prop) (fun _ => (exp_pos _).le) (fun _ => b _) (F.iL t)
-  have iR' : ∀ (r t : ℝ), 0 ≤ r → IntegrableOn (fun y => exp (-(r * y)) * f' (t + y)) (Ioi 0) := fun r t r0 =>
-    dom (fun y => t + y) (fun y => exp (-(r * y))) (by fun_prop) (by fun_prop) (fun _ => (exp_pos _).le) (fun _ => b _) (F.iR r t r0)
-  have dR : ∀ r : ℝ, 0 ≤ r → ∀ t, HasDerivAt (Rf r f) (Rf r f' t) t := fun r r0 t => by
-    have := conv_deriv (w := fun y => exp (-(r * y))) (σ := 1) F.c mf' d b (by fun_prop) (fun _ => (exp_pos _).le)
-      (fun s => by simpa only [one_mul] using F.iR r s r0) t
-    simp only [one_mul] at this
-    exact this
-  have dL : ∀ t, HasDerivAt (Lf 1 f) (Lf 1 f' t) t := fun t => by
-    have := conv_deriv (w := fun y => exp (-(1 * y))) (σ := -1) F.c mf' d b (by fun_prop) (fun _ => (exp_pos _).le)
-      (fun s => by simpa only [neg_one_mul, ← sub_eq_add_neg] using F.iL s) t
-    simp only [neg_one_mul, ← sub_eq_add_neg] at this
-    exact this
-  have hnn : ∀ k : ℕ, 0 ≤ hc j (k + 1) := fun k => (hc_sign (by linarith) j1 k).1 j0.le
-  have bR : ∀ (k : ℕ) t, ‖hc j (k + 1) * Rf (k + 1) f' t‖ ≤ 2 * (hc j (k + 1) * Rf (k + 1) f t) := fun k t => by
-    rw [norm_mul, norm_of_nonneg (hnn k), mul_left_comm]
-    refine mul_le_mul_of_nonneg_left ?_ (hnn k)
-    unfold Rf
-    rw [← integral_const_mul]
-    refine norm_integral_le_of_norm_le ((F.iR _ t (by positivity)).const_mul 2) (.of_forall fun y => ?_)
-    rw [norm_mul, norm_of_nonneg (exp_pos _).le, Real.norm_eq_abs, mul_left_comm]
-    exact mul_le_mul_of_nonneg_left (b _) (exp_pos _).le
-  have S' : ∀ t, Summable (fun k : ℕ => hc j (k + 1) * Rf (k + 1) f' t) := fun t =>
-    Summable.of_norm_bounded ((F.S t).mul_left 2) fun k => bR k t
-  refine ⟨⟨cf', iL', iR', S'⟩, fun t => ?_⟩
-  have sb : ∀ (k : ℕ), ∀ s ∈ Metric.ball t 1, ‖hc j (k + 1) * Rf (k + 1) f' s‖
-      ≤ 2 * exp 2 * (hc j (k + 1) * Rf (k + 1) f t) := fun k s hs => by
-    refine (bR k s).trans ?_
-    rw [mul_assoc]
-    refine mul_le_mul_of_nonneg_left ?_ zero_le_two
-    rw [mul_left_comm]
-    refine mul_le_mul_of_nonneg_left ?_ (hnn k)
-    unfold Rf
-    rw [← integral_const_mul]
-    refine integral_mono (F.iR _ s (by positivity)) ((F.iR _ t (by positivity)).const_mul _) fun y => ?_
-    have e : |s + y - (t + y)| ≤ 1 := by rw [add_sub_add_right_eq_sub]; exact (Metric.mem_ball.1 hs).le
-    have h : f (s + y) ≤ exp 2 * f (t + y) :=
-      (shift_bd d b _ _).trans (mul_le_mul_of_nonneg_right (exp_le_exp.2 (by linarith)) (f0 _))
-    exact (mul_le_mul_of_nonneg_left h (exp_pos _).le).trans_eq (by ring)
-  have dS := hasDerivAt_tsum_of_isPreconnected (u := fun k : ℕ => 2 * exp 2 * (hc j (k + 1) * Rf (k + 1) f t))
-    (g := fun (k : ℕ) s => hc j (k + 1) * Rf (k + 1) f s) (g' := fun (k : ℕ) s => hc j (k + 1) * Rf (k + 1) f' s)
-    ((F.S t).mul_left _) Metric.isOpen_ball (convex_ball t 1).isPreconnected
-    (fun k s _ => (dR _ (by positivity) s).const_mul _) sb (Metric.mem_ball_self one_pos) (F.S t)
-    (Metric.mem_ball_self one_pos)
-  exact (((dL t).const_mul j).add ((dR 0 le_rfl t).const_mul (1 - j ^ 2))).add dS
 
 /-! ### integration by parts for the primitive -/
 lemma parts {T Y : ℝ → ℝ} {C D r σ : ℝ} (cT : Continuous T) (bT : ∀ t, |T t| ≤ C) (bY : ∀ t, |Y t| ≤ D)

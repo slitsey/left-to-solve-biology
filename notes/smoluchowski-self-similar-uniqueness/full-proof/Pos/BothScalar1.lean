@@ -1,116 +1,9 @@
 import Pos.Both
+import Pos.Pass11
 /-! C1: the Gamma bounds, the coefficients `J_i`, and `H_a`. -/
 open MeasureTheory Set Filter Topology Real Bio.smoluchowski_self_similar_uniqueness
 namespace Smol1
 noncomputable section
-
-/-! ## Gamma -/
-lemma art {d x : ℝ} (d0 : 0 ≤ d) (d1 : d ≤ 1) (x0 : 0 ≤ x) (x1 : x < 1) :
-    log (1 + d * x) - log (1 - d * x) ≤ d * (log (1 + x) - log (1 - x)) := by
-  have dx : d * x < 1 := (mul_le_of_le_one_left x0 d1).trans_lt x1
-  have A := hasSum_log_sub_log_of_abs_lt_one (x := d * x) (by rwa [abs_of_nonneg (mul_nonneg d0 x0)])
-  have B := hasSum_log_sub_log_of_abs_lt_one (x := x) (by rwa [abs_of_nonneg x0])
-  refine hasSum_le (fun k => ?_) A (B.mul_left d)
-  rw [mul_pow]
-  have h : d ^ (2 * k + 1) ≤ d := pow_le_of_le_one d0 d1 (by omega)
-  have : 0 ≤ (2 : ℝ) * (1 / (2 * (k:ℝ) + 1)) := by positivity
-  nlinarith [mul_le_mul_of_nonneg_right h (mul_nonneg this (pow_nonneg x0 (2 * k + 1)))]
-
-/-- second-order lower bound for a step of `log Γ` -/
-lemma lG_mid {p d : ℝ} (p1 : 1 < p) (d0 : 0 ≤ d) (d1 : d ≤ 1) :
-    d * log (p + d / 2 - 1 / 2) ≤ lG (p + d) - lG p := by
-  set g : ℕ → ℝ := fun n => lG (p + n + d) - lG (p + n) - d * log (p + n + d / 2 - 1 / 2) with hg
-  have anti : Antitone g := antitone_nat_of_succ_le fun n => by
-    set x := p + (n:ℝ) with hx
-    have x1 : 1 < x := by rw [hx]; linarith [n.cast_nonneg (α := ℝ)]
-    set m := x + d / 2 with hm
-    have m1 : 1 < m := by linarith
-    have m0 : 0 < m := by linarith
-    have e : g (n + 1) - g n = (log (x + d) - log x) - d * (log (m + 1 / 2) - log (m - 1 / 2)) := by
-      have a := lG_succ (x := x + d) (by linarith)
-      have b := lG_succ (x := x) (by linarith)
-      simp only [hg, Nat.cast_add, Nat.cast_one]
-      rw [show p + ((n:ℝ) + 1) + d = x + d + 1 by rw [hx]; ring, show p + ((n:ℝ) + 1) = x + 1 by rw [hx]; ring,
-        show x + 1 + d / 2 - 1 / 2 = m + 1 / 2 by rw [hm]; ring, show p + (n:ℝ) + d = x + d by rw [hx],
-        show x + d / 2 - 1 / 2 = m - 1 / 2 by rw [hm], a, b]
-      ring
-    have h := art (x := 1 / (2 * m)) d0 d1 (by positivity) (by rw [div_lt_one (by positivity)]; linarith)
-    have l1 : log (1 + d * (1 / (2 * m))) - log (1 - d * (1 / (2 * m))) = log (x + d) - log x := by
-      have c1 : 1 + d * (1 / (2 * m)) = (x + d) / m := by rw [hm] at m0 ⊢; field_simp; ring
-      have c2 : 1 - d * (1 / (2 * m)) = x / m := by rw [hm] at m0 ⊢; field_simp; ring
-      rw [c1, c2, log_div (by linarith) m0.ne', log_div (by linarith) m0.ne']; ring
-    have l2 : log (1 + 1 / (2 * m)) - log (1 - 1 / (2 * m)) = log (m + 1 / 2) - log (m - 1 / 2) := by
-      have c1 : 1 + 1 / (2 * m) = (m + 1 / 2) / m := by field_simp
-      have c2 : 1 - 1 / (2 * m) = (m - 1 / 2) / m := by field_simp
-      rw [c1, c2, log_div (by linarith) m0.ne', log_div (by linarith) m0.ne']; ring
-    rw [l1, l2] at h
-    linarith
-  have lim : Tendsto g atTop (𝓝 0) := by
-    have T : ∀ c e : ℝ, Tendsto (fun n : ℕ => log ((n:ℝ) + c) - log ((n:ℝ) + e)) atTop (𝓝 0) := fun c e => by
-      have t : ∀ c : ℝ, Tendsto (fun n : ℕ => log ((n:ℝ) + c) - log n) atTop (𝓝 0) := fun c =>
-        (Real.tendsto_log_comp_add_sub_log c).comp tendsto_natCast_atTop_atTop
-      simpa using ((t c).sub (t e)).congr fun n => by ring
-    have low : ∀ n : ℕ, d * (log ((n:ℝ) + (p - 1)) - log ((n:ℝ) + (p + d / 2 - 1 / 2))) ≤ g n := fun n => by
-      have h := le_lG_step (p := p + n) (by linarith [n.cast_nonneg (α := ℝ)]) d0
-      simp only [hg]
-      rw [show (n:ℝ) + (p - 1) = p + n - 1 by ring, show (n:ℝ) + (p + d / 2 - 1 / 2) = p + n + d / 2 - 1 / 2 by ring]
-      linarith
-    have up : ∀ n : ℕ, g n ≤ d * (log ((n:ℝ) + (p + d)) - log ((n:ℝ) + (p + d / 2 - 1 / 2))) := fun n => by
-      have h := lG_step_le (p := p + n) (by linarith [n.cast_nonneg (α := ℝ)]) d0
-      simp only [hg]
-      rw [show (n:ℝ) + (p + d) = p + n + d by ring, show (n:ℝ) + (p + d / 2 - 1 / 2) = p + n + d / 2 - 1 / 2 by ring]
-      linarith
-    exact tendsto_of_tendsto_of_tendsto_of_le_of_le (by simpa using (T _ _).const_mul d)
-      (by simpa using (T _ _).const_mul d) low up
-  have := anti.le_of_tendsto lim 0
-  simp only [hg, Nat.cast_zero, add_zero] at this
-  linarith
-
-lemma lG_prod {d : ℝ} (d0 : 0 ≤ d) (n : ℕ) :
-    lG (1 + n + d) - lG (1 + n) = lG (1 + d) + log (∏ i ∈ Finset.range n, (1 + d / (1 + i))) := by
-  have h := lG_shift (x := 1) one_pos d0 n
-  have z : lG 1 = 0 := by simp [lG]
-  rw [z, sub_zero] at h
-  rw [h, log_prod fun i _ => ?_]
-  have : (0:ℝ) < 1 + d / (1 + i) := by positivity
-  exact this.ne'
-
-theorem Gamma_lb {d : ℝ} (d0 : 0 ≤ d) (d1 : d ≤ 1) (n : ℕ) (n0 : 0 < n) :
-    (n + d / 2 + 1 / 2) ^ d / ∏ i ∈ Finset.range n, (1 + d / (1 + i)) ≤ Gamma (1 + d) := by
-  have n1 : (1:ℝ) ≤ n := by exact_mod_cast n0
-  have P : (0:ℝ) < ∏ i ∈ Finset.range n, (1 + d / (1 + i)) := Finset.prod_pos fun i _ => by positivity
-  have h := lG_mid (p := 1 + n) (by linarith) d0 d1
-  rw [lG_prod d0, show (1:ℝ) + n + d / 2 - 1 / 2 = n + d / 2 + 1 / 2 by ring] at h
-  have x0 : (0:ℝ) < n + d / 2 + 1 / 2 := by positivity
-  have G := Gamma_pos_of_pos (show (0:ℝ) < 1 + d by linarith)
-  rw [← log_le_log_iff (div_pos (rpow_pos_of_pos x0 _) P) G, log_div (rpow_pos_of_pos x0 _).ne' P.ne', log_rpow x0]
-  unfold lG at h; linarith
-
-theorem Gamma_ub {d : ℝ} (d0 : 0 ≤ d) (d1 : d ≤ 1) (n : ℕ) (n0 : 0 < n) :
-    Gamma (1 + d) ≤ (n + 1) / ((n + 1 + d / 2) ^ (1 - d) * ∏ i ∈ Finset.range n, (1 + d / (1 + i))) := by
-  have n1 : (1:ℝ) ≤ n := by exact_mod_cast n0
-  have P : (0:ℝ) < ∏ i ∈ Finset.range n, (1 + d / (1 + i)) := Finset.prod_pos fun i _ => by positivity
-  have h := lG_mid (p := 1 + n + d) (d := 1 - d) (by linarith) (by linarith) (by linarith)
-  rw [show (1:ℝ) + n + d + (1 - d) = (1 + n) + 1 by ring,
-    show (1:ℝ) + n + d + (1 - d) / 2 - 1 / 2 = n + 1 + d / 2 by ring, lG_succ (by positivity)] at h
-  have e := lG_prod d0 n
-  have x0 : (0:ℝ) < n + 1 + d / 2 := by positivity
-  have y0 := rpow_pos_of_pos x0 (1 - d)
-  have G := Gamma_pos_of_pos (show (0:ℝ) < 1 + d by linarith)
-  rw [← log_le_log_iff G (div_pos (by positivity) (mul_pos y0 P)), log_div (by positivity) (mul_pos y0 P).ne',
-    log_mul y0.ne' P.ne', log_rpow x0, show (n:ℝ) + 1 = 1 + n by ring]
-  rw [show (1:ℝ) + n + d / 2 = n + 1 + d / 2 by ring]
-  unfold lG at h e; linarith
-
-/-- check `c ≤ Γ(1+k/m)` by rational arithmetic -/
-lemma Gamma_check {c d : ℝ} (k m n : ℕ) (d0 : 0 ≤ d) (d1 : d ≤ 1) (n0 : 0 < n) (m0 : 0 < m) (e : d * m = k) (c0 : 0 ≤ c)
-    (h : (c * ∏ i ∈ Finset.range n, (1 + d / (1 + i))) ^ m ≤ (n + d / 2 + 1 / 2) ^ k) : c ≤ Gamma (1 + d) := by
-  have P : (0:ℝ) < ∏ i ∈ Finset.range n, (1 + d / (1 + i)) := Finset.prod_pos fun i _ => by positivity
-  refine le_trans ?_ (Gamma_lb d0 d1 n n0)
-  have x0 : (0:ℝ) ≤ n + d / 2 + 1 / 2 := by positivity
-  rw [le_div_iff₀ P]
-  refine le_of_pow_le_pow_left₀ m0.ne' (rpow_nonneg x0 _) (h.trans_eq ?_)
-  rw [← rpow_natCast (( _ : ℝ) ^ d) m, ← rpow_mul x0, e, rpow_natCast]
 
 /-- `A = G_a/a` -/
 def Aa (a : ℝ) : ℝ := Gamma (2 - a) / a
@@ -202,7 +95,6 @@ theorem Aa_line {a : ℝ} (a0 : 0.80 ≤ a) (a1 : a ≤ 0.85) : 1.096 + 0.80 * (
   refine le_trans ?_ (mul_le_mul_of_nonneg_right b (by linarith))
   norm_num; linarith
 
-lemma lG_two : lG 2 = 0 := by simp [lG, Gamma_two]
 lemma Gb_gen {b x c d : ℝ} (b0 : 0 < b) (bx : b ≤ x) (x1 : x ≤ 1) (c0 : 0 ≤ c) (ed : d = 1 - x) (cx1 : c * x ≤ 1)
     (k m n : ℕ) (n0 : 0 < n) (m0 : 0 < m) (e : (1 - d) * m = k)
     (h : ((n + 1) / ((1 / (1 + c * x + (c * x)^2 / 2 + (c * x)^3 / 4)) * ∏ i ∈ Finset.range n, (1 + d / (1 + i)))) ^ m

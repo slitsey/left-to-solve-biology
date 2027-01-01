@@ -175,14 +175,6 @@ theorem r9p_of_sign (HS : R9S2) {a b : ℝ} (hb : 0 < b) (hab : b < a) (hs : a +
     have h := (((X.sub_const 1).div_const 2).exp).const_mul (sqrt ((1 - a) / (a - b)))
     refine h.congr_deriv ?_
     unfold r9r; ring
-  · have X := (F t).1
-    have X1 := (F t).2.1
-    have w0 := (A t).w0
-    have w1 : w t < 1 := (A t).wu.trans_lt (A t).u1
-    have : |n - w t| ≤ 1 := abs_le.2 ⟨by rw [hn]; linarith, by rw [hn]; linarith⟩
-    rw [abs_div, abs_mul, abs_of_nonneg X, abs_two]
-    have := mul_le_mul X1 this (abs_nonneg _) (by norm_num)
-    linarith
   · have e : 2 * (a - b) + W t + 2 * (r9X a (Q t) * (n - w t) / 2) = r9Js a b (Q t) + r9D2 a b (Q t) := by
       simp only [hW, r9W2, ← hn]; ring
     rw [e]
@@ -206,5 +198,13 @@ theorem r9p_of_sign (HS : R9S2) {a b : ℝ} (hb : 0 < b) (hab : b < a) (hs : a +
     have eJs : Js = r9Js a b (Q t) := rfl
     rw [e, eJs, show r9Js a b (Q t) + r9D2 a b (Q t) - r9Js a b (Q t) = r9D2 a b (Q t) by ring]
     exact s
+  · have X := (F t).1
+    have X1 := (F t).2.1
+    have w0 := (A t).w0
+    have w1 : w t < 1 := (A t).wu.trans_lt (A t).u1
+    have : |n - w t| ≤ 1 := abs_le.2 ⟨by rw [hn]; linarith, by rw [hn]; linarith⟩
+    rw [abs_div, abs_mul, abs_of_nonneg X, abs_two]
+    have := mul_le_mul X1 this (abs_nonneg _) (by norm_num)
+    linarith
 end
 end Smol1

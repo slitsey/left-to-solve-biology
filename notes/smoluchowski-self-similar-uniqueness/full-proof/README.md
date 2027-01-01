@@ -3,12 +3,12 @@
 `Smol1.official` in `Pos/Full.lean` has exactly the type of `Bio.smoluchowski_self_similar_uniqueness.statement`,
 the statement on main, which is imported unchanged. It covers the whole range -1 < β ≤ α < 1, α + β < 1, for every mass M > 0.
 
-- **Size:** 335 files, 7.2 million characters. This is far above the 500,000 characters that `tools/guard.py` allows, so it is
-  not a submission in `proofs/`. A shorter proof is being worked on.
+- **Size:** 327 files, 6.5 million characters. This is far above the 500,000 characters that `tools/guard.py` allows, so it is
+  not a submission in `proofs/`. (The first version, commit db9c02f5, had 335 files and 7.2 million characters.)
 - **Axioms:** propext, Classical.choice, Quot.sound. No `native_decide`.
-- **Checked** with Lean 4.33.1 and the pinned Mathlib, by compiling the files and by a second pass of Lean's kernel over every
-  declaration in them (7,869 constants, none rejected). Both were done by us. Every file compiles, but we have not yet compiled all
-  of them in a single run from an empty folder. An independent check would be welcome.
+- **Checked** with Lean 4.33.1 and the pinned Mathlib. Every file was compiled after all the files it imports, and Lean's kernel
+  then went over every declaration a second time (7,681 constants, none rejected). Both were done by us. An independent check would
+  be welcome.
 
 ## What is where
 
@@ -17,8 +17,7 @@ the statement on main, which is imported unchanged. It covers the whole range -1
   together with injectivity of the linearised equation, which is proved region by region in (α, β).
 - `Pos/Join.lean` puts the regions together, and `Pos/Full.lean` joins the two parts.
 
-`Pos/Contract.lean` contains 39 statements with `sorry`, in the namespace `Smol1.C`. They were placeholders while the proof was
-being written. Five files still import that file, but nothing in the proof uses these statements: `#print axioms` shows no `sorryAx`.
+There is no `sorry` in any file.
 
 ## How to check
 

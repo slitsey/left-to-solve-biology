@@ -16,15 +16,6 @@ lemma pr_Rf_eq (ρ : ℝ) (f : ℝ → ℝ) (t : ℝ) : Rf ρ f t = exp (ρ * t)
   refine setIntegral_congr_fun measurableSet_Ioi fun y _ => ?_
   rw [← mul_assoc, ← exp_add]; congr 2; ring
 
-lemma pr_Rf_int {ρ t : ℝ} {f : ℝ → ℝ} (i : IntegrableOn (fun s => exp (-(ρ * s)) * f s) (Ioi t)) :
-    IntegrableOn (fun y => exp (-(ρ * y)) * f (t + y)) (Ioi 0) := by
-  have h : IntegrableOn (fun y => exp (-(ρ * (t + y))) * f (t + y)) (Ioi 0) := by
-    have := ((measurePreserving_add_left volume t).integrableOn_comp_preimage
-      (measurableEmbedding_addLeft t) (f := fun s => exp (-(ρ * s)) * f s) (s := Ioi t)).2 i
-    simpa [Function.comp_def, preimage_const_add_Ioi] using this
-  refine IntegrableOn.congr_fun (h.const_mul (exp (ρ * t))) (fun y _ => ?_) measurableSet_Ioi
-  rw [← mul_assoc, ← exp_add]; congr 2; ring
-
 lemma pr_Rf_deriv {ρ : ℝ} {f : ℝ → ℝ} (cf : Continuous f)
     (i : ∀ t, IntegrableOn (fun s => exp (-(ρ * s)) * f s) (Ioi t)) (t : ℝ) :
     HasDerivAt (Rf ρ f) (ρ * Rf ρ f t - f t) t := by

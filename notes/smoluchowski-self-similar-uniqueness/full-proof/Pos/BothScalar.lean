@@ -7,24 +7,7 @@ noncomputable section
 
 /-! ## `H_a(y) = Hs a y / a` -/
 lemma Hs_summable {j y : ℝ} (j0 : 0 < j) (j1 : j < 1) (y0 : -0.5 ≤ y) :
-    Summable fun i : ℕ => hc j (i + 1) / (i + 1 + y) := by
-  refine Summable.of_nonneg_of_le (fun i => ?_) (fun i => ?_) ((summable_hc_div j0 j1).mul_left 2)
-  all_goals
-    have h := (hc_pos j0 j1 (i+1)).le
-    have i0 := i.cast_nonneg (α := ℝ)
-    have p : (0:ℝ) < i + 1 + y := by linarith
-  · positivity
-  · rw [mul_div_assoc', div_le_div_iff₀ p (by positivity)]
-    nlinarith [mul_nonneg h (show (0:ℝ) ≤ i + 1 + 2 * y by linarith)]
-
-lemma Hs_zero {a : ℝ} (a0 : 0 < a) (a1 : a < 1) : Hs a 0 = 1 + a - a ^ 2 - (1 + a) * (1 - a) ^ 2 * Sl a := by
-  have h := (Hs_summable a0 a1 (y := 0) (by norm_num)).tsum_eq_zero_add
-  have e : ∑' i : ℕ, hc a (i + 1 + 1) / (((i + 1 : ℕ) : ℝ) + 1 + 0) = S2 a := by
-    unfold S2; refine tsum_congr fun i => ?_; push_cast; ring_nf
-  have c1 : hc a 1 = (1 - a) * (1 + a / 2) * a := by
-    rw [hc_eq, pf_succ, pf_zero]; push_cast; ring
-  rw [e, S2_eq a0 a1] at h
-  unfold Hs; rw [h, c1]; simp
+    Summable fun i : ℕ => hc j (i + 1) / (i + 1 + y) := Hs_sum j0 j1 (by linarith)
 
 /-- partial sums and a telescoping tail -/
 lemma Sl_ge {a : ℝ} (a0 : 0 ≤ a) (a1 : a < 1) (N : ℕ) :
@@ -59,51 +42,9 @@ lemma Sl141 {a : ℝ} (a0 : 0.82 ≤ a) (a1 : a < 1) : 1.41 ≤ Sl a := by
   refine le_trans ?_ (Sl_low (a := 0.82) (by norm_num) a0 a1 a0)
   refine le_trans ?_ (Sl_ge (by norm_num) (by norm_num) 8)
   simp only [Finset.sum_range_succ, Finset.sum_range_zero]; norm_num
-/-- `S_n ≥ ζ(2) - n ζ(3)` -/
 lemma Sl_zeta {a : ℝ} (a0 : 0 ≤ a) (a1 : a < 1) : 1.64 - 1.23 * (1 - a) ≤ Sl a := by
-  have z2 : HasSum (fun k : ℕ => 1 / ((k:ℝ) + 1) ^ 2) (π ^ 2 / 6) := by
-    have h := (hasSum_nat_add_iff' 1).2 hasSum_zeta_two
-    simpa using h
-  have s3 : Summable fun k : ℕ => 1 / ((k:ℝ) + 1) ^ 3 := by
-    have := (summable_nat_add_iff 1).2 (Real.summable_one_div_nat_pow.2 (show 1 < 3 by norm_num))
-    simpa using this
-  have z3 : ∑' k : ℕ, 1 / ((k:ℝ) + 1) ^ 3 ≤ 1.23 := by
-    rw [← s3.sum_add_tsum_nat_add 3]
-    have t : HasSum (fun k : ℕ => (1 / (((k:ℝ) + 3) * (k + 4))) / 2 - (1 / (((k:ℝ) + 4) * (k + 5))) / 2) (1 / 24) := by
-      have h := ((tel_hasSum (a := 3) (by norm_num)).sub (tel_hasSum (a := 4) (by norm_num))).div_const 2
-      rw [show ((1:ℝ) / 3 - 1 / 4) / 2 = 1 / 24 by norm_num] at h
-      refine h.congr_fun fun k => ?_
-      have k0 := k.cast_nonneg (α := ℝ)
-      have : (k:ℝ) + 3 ≠ 0 := by positivity
-      have : (k:ℝ) + 4 ≠ 0 := by positivity
-      have : (k:ℝ) + 5 ≠ 0 := by positivity
-      rw [show (k:ℝ) + 1 + 3 = k + 4 by ring, show (k:ℝ) + 1 + 4 = k + 5 by ring]
-      field_simp; ring
-    have le : ∑' k : ℕ, 1 / ((((k + 3 : ℕ)) : ℝ) + 1) ^ 3 ≤ 1 / 24 := by
-      refine hasSum_le (fun k => ?_) ((summable_nat_add_iff 3).2 s3).hasSum t
-      have k0 := k.cast_nonneg (α := ℝ)
-      have e : (1 / (((k:ℝ) + 3) * (k + 4))) / 2 - (1 / (((k:ℝ) + 4) * (k + 5))) / 2
-          = 1 / (((k:ℝ) + 3) * (k + 4) * (k + 5)) := by field_simp; ring
-      rw [e]; push_cast
-      refine one_div_le_one_div_of_le (by positivity) ?_
-      nlinarith [mul_nonneg k0 k0]
-    simp only [Finset.sum_range_succ, Finset.sum_range_zero]
-    norm_num at le ⊢; linarith
-  have h := z2.sub (s3.hasSum.mul_left (1 - a))
-  have le : π ^ 2 / 6 - (1 - a) * ∑' k : ℕ, 1 / ((k:ℝ) + 1) ^ 3 ≤ Sl a := by
-    refine hasSum_le (fun k => ?_) h (Sl_summable a0 a1).hasSum
-    have k0 := k.cast_nonneg (α := ℝ)
-    set x := (k:ℝ) + 1 with hx
-    have x0 : 0 < x := by positivity
-    have n0 : 0 < 1 - a := by linarith
-    rw [show (k:ℝ) + 2 - a = x + (1 - a) by rw [hx]; ring]
-    have e : 1 / (x * (x + (1 - a))) - (1 / x ^ 2 - (1 - a) * (1 / x ^ 3)) = (1 - a)^2 / (x^3 * (x + (1 - a))) := by
-      field_simp; ring
-    have : 0 ≤ (1 - a)^2 / (x^3 * (x + (1 - a))) := by positivity
-    linarith
-  have p : 1.64 ≤ π ^ 2 / 6 := by nlinarith [pi_gt_d4]
-  have := mul_le_mul_of_nonneg_left z3 (show 0 ≤ 1 - a by linarith)
-  linarith
+  have h := ps_Sl_ge (sub_pos.2 a1) (by linarith)
+  rw [sub_sub_cancel] at h; linarith
 
 /-- `H_a(0) ≤ (2 - a - n²(1+(1+a)S))/a` for any lower bound `S` of `S_n` -/
 lemma Ha0_le {a S : ℝ} (a0 : 0 < a) (a1 : a < 1) (h : S ≤ Sl a) :
@@ -830,13 +771,13 @@ def Gq (y A B0 B1 B2 : ℝ) : ℝ := (1 - y) / 2 * A ^ 2 + 0.44 * (1 + y) * B0 ^
   + 0.72 * (3 + y) * B2 ^ 2 + 2 * 0.33 * y * A * B0 + 2 * 0.42 * (1 / 2 + y) * A * B1 + 2 * 0.28 * (1 + y) * A * B2
   - 2 * (0.44 * B0 + 0.56 * B1 + 0.72 * B2) + (0.5 - 1.03) * A + (0.77 + 0.49 + 1 / 3)
 
-lemma Mv_convex {y0 y1 s : ℝ} (h0 : -0.43 ≤ y0) (h1 : y1 ≤ 0.40) (h01 : y0 ≤ y1) (s0 : 0 ≤ s) (s1 : s ≤ 1) :
+lemma Mv_convex {y0 y1 s : ℝ} (h0 : -0.55 ≤ y0) (h1 : y1 ≤ 0.40) (h01 : y0 ≤ y1) (s0 : 0 ≤ s) (s1 : s ≤ 1) :
     Mv ((1 - s) * y0 + s * y1) ≤ (1 - s) * Mv y0 + s * Mv y1 := by
   set y := (1 - s) * y0 + s * y1 with hy
   have yl : y0 ≤ y := by rw [hy]; nlinarith [mul_nonneg s0 (sub_nonneg.2 h01)]
   have yu : y ≤ y1 := by rw [hy]; nlinarith [mul_nonneg (sub_nonneg.2 s1) (sub_nonneg.2 h01)]
-  have low : ∀ z A B0 B1 B2 : ℝ, -0.43 ≤ z → z ≤ 0.40 → 0 ≤ Gq z A B0 B1 B2 + Mv z := fun z A B0 B1 B2 a b => by
-    refine (tri_pt (Y := 1) (A := A) (B0 := B0) (B1 := B1) (B2 := B2) a b).trans_eq ?_
+  have low : ∀ z A B0 B1 B2 : ℝ, -0.55 ≤ z → z ≤ 0.40 → 0 ≤ Gq z A B0 B1 B2 + Mv z := fun z A B0 B1 B2 a b => by
+    refine (tri_pt (Y := 1) (A := A) (B0 := B0) (B1 := B1) (B2 := B2) (by linarith) (Etri_pos a b)).trans_eq ?_
     unfold Gq Mv; ring
   have a : (0:ℝ) < 1 + y := by linarith
   have b : (0:ℝ) < 2 + y := by linarith
@@ -892,14 +833,14 @@ lemma frac_concave {k y0 y1 s : ℝ} (k0 : 0 ≤ k) (a0 : 0 < k + y0) (a1 : 0 < 
 def ftri (i : ℕ) : ℝ := if i = 0 then 0.77 else if i = 1 then 0.49 else if i = 2 then 1 / 3 else 0
 
 /-- `L_b` is convex -/
-lemma Ltri_convex {b y0 y1 s : ℝ} (b0 : 0 < b) (b1 : b ≤ 1 / 3) (h0 : -0.43 ≤ y0) (h1 : y1 ≤ 0.40) (h01 : y0 ≤ y1)
+lemma Ltri_convex {b y0 y1 s : ℝ} (b0 : 0 < b) (b1 : b ≤ 1 / 3) (h0 : -0.55 ≤ y0) (h1 : y1 ≤ 0.40) (h01 : y0 ≤ y1)
     (s0 : 0 ≤ s) (s1 : s ≤ 1) : Ltri b ((1 - s) * y0 + s * y1) ≤ (1 - s) * Ltri b y0 + s * Ltri b y1 := by
   have b1' : b < 1 := by linarith
   set R : ℝ → ℝ := fun y => ∑' i : ℕ, (Jc b (i + 1) - ftri i) * (y / (i + 1 + y)) with hR
-  have sR : ∀ y : ℝ, -0.43 ≤ y → Summable (fun i : ℕ => (Jc b (i + 1) - ftri i) * (y / (i + 1 + y))) ∧
+  have sR : ∀ y : ℝ, -0.55 ≤ y → Summable (fun i : ℕ => (Jc b (i + 1) - ftri i) * (y / (i + 1 + y))) ∧
       R y = y * Hs b y / b - 0.77 * (y / (1 + y)) - 0.49 * (y / (2 + y)) - (1 / 3) * (y / (3 + y)) := by
     intro y yl
-    have s := (Hs_summable b0 b1' (y := y) (by linarith)).hasSum.mul_left (y / b)
+    have s := (Hs_sum b0 b1' (y := y) (by linarith)).hasSum.mul_left (y / b)
     have f : HasSum (fun i : ℕ => ftri i * (y / (i + 1 + y))) (∑ i ∈ Finset.range 3, ftri i * (y / (i + 1 + y))) :=
       hasSum_sum_of_ne_finset_zero fun i hi => by
         have h3 : 3 ≤ i := by simpa using hi
@@ -936,94 +877,83 @@ lemma Ltri_convex {b y0 y1 s : ℝ} (b0 : 0 < b) (b1 : b ≤ 1 / 3) (h0 : -0.43 
     rw [← hy] at f
     have := mul_le_mul_of_nonneg_left f (coef i)
     linarith
-  have eL : ∀ z : ℝ, -0.43 ≤ z → Ltri b z = 1 + Mv z - R z := fun z zl => by
+  have eL : ∀ z : ℝ, -0.55 ≤ z → Ltri b z = 1 + Mv z - R z := fun z zl => by
     rw [(sR z zl).2]; unfold Ltri Mv; ring
   have m := Mv_convex h0 h1 h01 s0 s1
   rw [← hy] at m
   rw [eL y (h0.trans yl), eL y0 h0, eL y1 (h0.trans h01)]
   linarith
 
+/-- `H_b(y)/b` at negative shifts -/
+lemma Hs_up {b y : ℝ} (b0 : 0 < b) (b1 : b ≤ 1 / 3) (yl : -0.55 ≤ y) (yu : y ≤ 0) :
+    Hs b y / b ≤ 1 / (1 + y) + 0.514 / (2 + y) + 0.433 / (1 + y / 3) := by
+  have b1' : b < 1 := by linarith
+  have h1 : hc b 1 ≤ b := by
+    have e : hc b 1 = b * ((1 - b) * (1 + b / 2)) := by rw [hc_eq, pf_succ, pf_zero]; push_cast; ring
+    rw [e]; exact mul_le_of_le_one_right b0.le (by nlinarith)
+  have h2 : hc b 2 ≤ 0.514 * b := by
+    have k : (1 - b) * (1 + b / 3) * ((1 + b) / 2) ≤ 0.514 := by nlinarith [mul_nonneg b0.le (sq_nonneg b), sq_nonneg (b - 1 / 6)]
+    rw [hc_two]; nlinarith [mul_le_mul_of_nonneg_left k b0.le]
+  have h0 : Hs b 0 ≤ 1.69 * b := by
+    have m := mul_le_mul_of_nonneg_left (le_Sl b0.le b1') (show 0 ≤ (1 + b) * (1 - b) ^ 2 from mul_nonneg (by linarith) (sq_nonneg _))
+    have b3 : (0:ℝ) < 3 - b := by linarith
+    have key : 1 + b - b ^ 2 - (1 + b) * (1 - b) ^ 2 * (1 / (1 - b / 3)) ≤ 1.69 * b := by
+      rw [show 1 / (1 - b / 3) = 3 / (3 - b) by field_simp]
+      rw [sub_le_iff_le_add, ← sub_le_iff_le_add', mul_div_assoc', le_div_iff₀ b3]
+      nlinarith [mul_nonneg b0.le (show 0 ≤ 2 * b^2 - 0.69 * b + 0.07 by nlinarith [sq_nonneg (b - 0.1725)]),
+        mul_nonneg b0.le b0.le]
+    rw [Hs_zero b0 b1']; linarith
+  have d1 : 0 < 1 + y := by linarith
+  have d3 : 0 < 1 + y / 3 := by linarith
+  have A : 0 ≤ 1 / (1 + y) - 1 / (1 + y / 3) := sub_nonneg.2 (one_div_le_one_div_of_le d1 (by linarith))
+  have B : 0 ≤ 1 / (2 + y) - 1 / 2 / (1 + y / 3) := by
+    rw [div_div]; exact sub_nonneg.2 (one_div_le_one_div_of_le (by linarith) (by linarith))
+  have g := hasSum_sum_of_ne_finset_zero (L := SummationFilter.unconditional ℕ) (s := Finset.range 2) (f := fun i : ℕ => if i = 0 then
+      hc b 1 * (1 / (1 + y) - 1 / (1 + y / 3)) else if i = 1 then hc b 2 * (1 / (2 + y) - 1 / 2 / (1 + y / 3)) else 0)
+    fun i hi => by
+      have : 1 < i := by simpa using hi
+      beta_reduce
+      rw [if_neg (by omega), if_neg (by omega)]
+  have H : Hs b y ≤ Hs b 0 * (1 + y / 3)⁻¹ + (hc b 1 * (1 / (1 + y) - 1 / (1 + y / 3))
+      + hc b 2 * (1 / (2 + y) - 1 / 2 / (1 + y / 3))) := by
+    refine (hasSum_le (fun i => ?_) (Hs_sum b0 b1' (y := y) (by linarith)).hasSum
+      (((Hs_sum b0 b1' (y := 0) (by norm_num)).hasSum.mul_right (1 + y / 3)⁻¹).add g)).trans_eq ?_
+    swap
+    · simp only [Finset.sum_range_succ, Finset.sum_range_zero, ↓reduceIte, one_ne_zero, zero_add]; rfl
+    rcases i with _ | _ | i
+    · rw [if_pos rfl]
+      change hc b 1 / (((0:ℕ):ℝ) + 1 + y) ≤ hc b 1 / (((0:ℕ):ℝ) + 1 + 0) * (1 + y / 3)⁻¹ + _
+      rw [Nat.cast_zero]; refine le_of_eq ?_; ring
+    · rw [if_neg (by omega), if_pos rfl]
+      change hc b 2 / (((0 + 1:ℕ):ℝ) + 1 + y) ≤ hc b 2 / (((0 + 1:ℕ):ℝ) + 1 + 0) * (1 + y / 3)⁻¹ + _
+      rw [zero_add, Nat.cast_one]; refine le_of_eq ?_; ring
+    · have i0 := i.cast_nonneg (α := ℝ)
+      rw [if_neg (by omega), if_neg (by omega), add_zero, add_zero, ← div_eq_mul_inv, div_div]
+      push_cast
+      refine div_le_div_of_nonneg_left (hc_pos b0 b1' _).le (mul_pos (by positivity) d3) ?_
+      nlinarith [mul_nonneg i0 (neg_nonneg.2 yu)]
+  rw [div_le_iff₀ b0]
+  refine H.trans ((add_le_add (mul_le_mul_of_nonneg_right h0 (inv_pos.2 d3).le)
+    (add_le_add (mul_le_mul_of_nonneg_right h1 A) (mul_le_mul_of_nonneg_right h2 B))).trans_eq ?_)
+  ring
+
 /-- the five vertices of (F) -/
 lemma Ltri_vertex {b : ℝ} (b0 : 0 < b) (b1 : b ≤ 1 / 3) :
-    Ltri b (-0.43) ≤ 1.682 ∧ Ltri b (-0.40) ≤ 1.54 ∧ Ltri b (-0.27) ≤ 0.9238 ∧ Ltri b 0 ≤ 0.40 ∧ Ltri b 0.40 ≤ 0.40 := by
-  have b1' : b < 1 := by linarith
-  have c1 : hc b 1 = b * ((1 - b) * (1 + b / 2)) := by rw [hc_eq, pf_succ, pf_zero]; push_cast; ring
-  have split : ∀ y : ℝ, -0.5 ≤ y → Hs b y = hc b 1 / (1 + y) + ∑' i : ℕ, hc b (i + 2) / (i + 2 + y) ∧
-      Summable (fun i : ℕ => hc b (i + 2) / (i + 2 + y)) := fun y yl => by
-    have s := Hs_summable b0 b1' yl
-    have e : (fun i : ℕ => hc b (i + 1 + 1) / (((i + 1 : ℕ) : ℝ) + 1 + y)) = fun i : ℕ => hc b (i + 2) / (i + 2 + y) := by
-      funext i; push_cast; ring_nf
-    refine ⟨?_, e ▸ (summable_nat_add_iff 1).2 s⟩
-    unfold Hs; rw [s.tsum_eq_zero_add, e]; simp
-  have S2b := S2_bounds b0 b1'
-  have s2 := (S2_summable b0 b1').hasSum
-  -- upper bound at negative shifts
-  have up : ∀ y : ℝ, -0.5 ≤ y → y ≤ 0 → Hs b y / b ≤ 1 / (1 + y) + 0.69 / (1 + y / 2) := by
-    intro y yl yu
-    have d1 : (0:ℝ) < 1 + y := by linarith
-    have d2 : (0:ℝ) < 1 + y / 2 := by linarith
-    have h0 : hc b 1 + S2 b ≤ 1.69 * b := by
-      have z := Hs_zero b0 b1'
-      have e := (split 0 (by norm_num)).1
-      have S2e : ∑' i : ℕ, hc b (i + 2) / (i + 2 + 0) = S2 b := by
-        unfold S2; exact tsum_congr fun i => by rw [add_zero]
-      rw [S2e, add_zero, div_one] at e
-      rw [← e, z]
-      have le := le_Sl b0.le b1'
-      have p : 0 ≤ (1 + b) * (1 - b) ^ 2 := mul_nonneg (by linarith) (sq_nonneg _)
-      have m := mul_le_mul_of_nonneg_left le p
-      have b3 : (0:ℝ) < 3 - b := by linarith
-      have key : 1 + b - b ^ 2 - (1 + b) * (1 - b) ^ 2 * (1 / (1 - b / 3)) ≤ 1.69 * b := by
-        rw [show 1 / (1 - b / 3) = 3 / (3 - b) by field_simp]
-        rw [sub_le_iff_le_add, ← sub_le_iff_le_add', mul_div_assoc', le_div_iff₀ b3]
-        nlinarith [mul_nonneg b0.le (show 0 ≤ 2 * b^2 - 0.69 * b + 0.07 by nlinarith [sq_nonneg (b - 0.1725)]),
-          mul_nonneg b0.le b0.le]
-      linarith
-    have tail : ∑' i : ℕ, hc b (i + 2) / (i + 2 + y) ≤ S2 b / (1 + y / 2) := by
-      refine hasSum_le (fun i => ?_) (split y yl).2.hasSum (s2.div_const _)
-      have i0 := i.cast_nonneg (α := ℝ)
-      rw [div_div]
-      refine div_le_div_of_nonneg_left (hc_pos b0 b1' _).le (mul_pos (by positivity) d2) ?_
-      nlinarith [mul_nonneg (show (0:ℝ) ≤ i by positivity) (show 0 ≤ -y by linarith)]
-    rw [(split y yl).1, div_le_iff₀ b0]
-    have j1 : hc b 1 ≤ b := by
-      rw [c1]; exact mul_le_of_le_one_right b0.le (by nlinarith)
-    have gap : 0 ≤ 1 / (1 + y) - 1 / (1 + y / 2) :=
-      sub_nonneg.2 (one_div_le_one_div_of_le d1 (by linarith))
-    have a := mul_le_mul_of_nonneg_right j1 gap
-    have c := div_le_div_of_nonneg_right h0 d2.le
-    have e1 : hc b 1 / (1 + y) + S2 b / (1 + y / 2)
-        = hc b 1 * (1 / (1 + y) - 1 / (1 + y / 2)) + (hc b 1 + S2 b) / (1 + y / 2) := by ring
-    have e2 : (1 / (1 + y) + 0.69 / (1 + y / 2)) * b
-        = b * (1 / (1 + y) - 1 / (1 + y / 2)) + 1.69 * b / (1 + y / 2) := by ring
-    linarith
-  have low : 0.9 ≤ Hs b 0.40 / b := by
-    have t : S2 b / 1.2 ≤ ∑' i : ℕ, hc b (i + 2) / (i + 2 + 0.40) := by
-      refine hasSum_le (fun i => ?_) (s2.div_const _) (split 0.40 (by norm_num)).2.hasSum
-      have i0 := i.cast_nonneg (α := ℝ)
-      rw [div_div]
-      refine div_le_div_of_nonneg_left (hc_pos b0 b1' _).le (by positivity) ?_
-      linarith
-    have s2l : 0.5 * b ≤ S2 b := by
-      refine le_trans ?_ S2b.1
-      have h2 : (0:ℝ) < 2 - b := by linarith
-      rw [show (1 + b) * (1 - b) ^ 2 / (1 - b / 2) = 2 * ((1 + b) * (1 - b) ^ 2) / (2 - b) by field_simp]
-      have key : 2 * ((1 + b) * (1 - b) ^ 2) / (2 - b) ≤ 1 + b - b ^ 2 - (1 - b) * (1 + b / 2) * b - 0.5 * b := by
-        rw [div_le_iff₀ h2]
-        nlinarith [mul_nonneg b0.le (show 0 ≤ 1/3 - b by linarith), mul_nonneg (mul_nonneg b0.le b0.le) (show 0 ≤ 1/3 - b by linarith),
-          mul_nonneg b0.le b0.le]
-      linarith
-    have j1 : 0.77 * b ≤ hc b 1 := (hc_tri b0.le b1).1
-    rw [(split 0.40 (by norm_num)).1, le_div_iff₀ b0]
-    have a := div_le_div_of_nonneg_right j1 (show (0:ℝ) ≤ 1 + 0.40 by norm_num)
-    have c := div_le_div_of_nonneg_right s2l (show (0:ℝ) ≤ 1.2 by norm_num)
-    norm_num at a c t ⊢; linarith
+    Ltri b (-0.55) ≤ 2.251 ∧ Ltri b (-0.40) ≤ 1.54 ∧ Ltri b (-0.27) ≤ 0.9238 ∧ Ltri b 0 ≤ 0.40 ∧ Ltri b 0.40 ≤ 0.40 := by
   have eL : ∀ y : ℝ, Ltri b y = 1 - Dtri y + Xtri y ^ 2 / Etri y - y * (Hs b y / b) := fun y => by
     unfold Ltri; ring
-  have neg : ∀ y : ℝ, -0.5 ≤ y → y ≤ 0 → Ltri b y
-      ≤ 1 - Dtri y + Xtri y ^ 2 / Etri y - y * (1 / (1 + y) + 0.69 / (1 + y / 2)) := fun y yl yu => by
-    rw [eL]
-    have := mul_le_mul_of_nonpos_left (up y yl yu) yu
+  have neg : ∀ y : ℝ, -0.55 ≤ y → y ≤ 0 → Ltri b y
+      ≤ 1 - Dtri y + Xtri y ^ 2 / Etri y - y * (1 / (1 + y) + 0.514 / (2 + y) + 0.433 / (1 + y / 3)) := fun y yl yu => by
+    rw [eL]; exact sub_le_sub_left (mul_le_mul_of_nonpos_left (Hs_up b0 b1 yl yu) yu) _
+  have low : 0.55 ≤ Hs b 0.40 / b := by
+    have b1' : b < 1 := by linarith
+    have s := (Hs_sum b0 b1' (y := 0.40) (by norm_num)).le_tsum 0 fun i _ => div_nonneg (hc_pos b0 b1' _).le (by positivity)
+    have j1 := (hc_tri b0.le b1).1
+    change _ ≤ Hs b 0.40 at s
+    rw [le_div_iff₀ b0]
+    refine le_trans ?_ s
+    change 0.55 * b ≤ hc b (0 + 1) / (((0:ℕ):ℝ) + 1 + 0.40)
+    rw [Nat.cast_zero, zero_add, zero_add, le_div_iff₀ (by norm_num)]
     linarith
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
   · refine (neg _ (by norm_num) (by norm_num)).trans ?_; unfold Dtri Xtri Etri Dtri; norm_num
@@ -1036,13 +966,13 @@ lemma Ltri_vertex {b : ℝ} (b0 : 0 < b) (b1 : b ≤ 1 / 3) :
     linarith
 
 /-- (F) -/
-theorem F_bound {b y : ℝ} (b0 : 0 < b) (b1 : b ≤ 1 / 3) (yl : -0.43 ≤ y) (yu : y ≤ 0.40) :
+theorem F_bound {b y : ℝ} (b0 : 0 < b) (b1 : b ≤ 1 / 3) (yl : -0.55 ≤ y) (yu : y ≤ 0.40) :
     let H := max (-2 * y) 0
     Ltri b y ≤ 0.40 + 0.97 * H + 1.40 * max (H - 0.54) 0 ∧
     1 - b ^ 2 - b * (0.40 + 0.97 * H + 1.40 * max (H - 0.54) 0) ≤ Ktri b y := by
   intro H
   have main : Ltri b y ≤ 0.40 + 0.97 * H + 1.40 * max (H - 0.54) 0 := by
-    have seg : ∀ u v U V : ℝ, -0.43 ≤ u → v ≤ 0.40 → u < v → u ≤ y → y ≤ v → Ltri b u ≤ U → Ltri b v ≤ V →
+    have seg : ∀ u v U V : ℝ, -0.55 ≤ u → v ≤ 0.40 → u < v → u ≤ y → y ≤ v → Ltri b u ≤ U → Ltri b v ≤ V →
         Ltri b y ≤ U + (y - u) / (v - u) * (V - U) := by
       intro u v U V hu hv uv a c hU hV
       set s := (y - u) / (v - u) with hs
@@ -1070,7 +1000,7 @@ theorem F_bound {b y : ℝ} (b0 : 0 < b) (b1 : b ≤ 1 / 3) (yl : -0.43 ≤ y) (
       norm_num at h ⊢; linarith
     rw [e, max_eq_left (show 0 ≤ -2 * y - 0.54 by linarith)]
     rcases le_total y (-0.40) with c2 | c2
-    · have h := seg (-0.43) (-0.40) _ _ le_rfl (by norm_num) (by norm_num) yl c2 v1 v2
+    · have h := seg (-0.55) (-0.40) _ _ le_rfl (by norm_num) (by norm_num) yl c2 v1 v2
       norm_num at h ⊢; linarith
     · have h := seg (-0.40) (-0.27) _ _ (by norm_num) (by norm_num) (by norm_num) c2 c1 v2 v3
       norm_num at h ⊢; linarith
@@ -1092,37 +1022,6 @@ lemma Jc_succ_le {a : ℝ} (a0 : 0 < a) (a1 : a < 1) (n : ℕ) : Jc a (n + 1) �
   · push_cast; exact div_le_div_of_nonneg_left a0.le (by positivity) (by linarith)
   · have : (0:ℝ) ≤ a / (n + 1) := by positivity
     exact mul_nonneg (by linarith) (by linarith)
-/-- `J_i` is log concave in `a` -/
-lemma Jc_logconcave (n : ℕ) : ConcaveOn ℝ (Ioo (0:ℝ) 1) (fun a => log (Jc a (n + 1))) := by
-  have one : ∀ c d : ℝ, (∀ a ∈ Ioo (0:ℝ) 1, 0 < c * a + d) → ConcaveOn ℝ (Ioo (0:ℝ) 1) (fun a => log (c * a + d)) := by
-    intro c d h
-    refine ⟨convex_Ioo _ _, fun x hx y hy s t s0 t0 st => ?_⟩
-    have k := strictConcaveOn_log_Ioi.concaveOn.2 (show c * x + d ∈ Ioi (0:ℝ) from h x hx)
-      (show c * y + d ∈ Ioi (0:ℝ) from h y hy) s0 t0 st
-    simp only [smul_eq_mul] at k ⊢
-    have e : s * (c * x + d) + t * (c * y + d) = c * (s * x + t * y) + d := by linear_combination d * st
-    rwa [e] at k
-  have A := one (-1) 1 fun a ha => by linarith [ha.2]
-  have B := one (1 / (n + 2)) 1 fun a ha => by have := ha.1; positivity
-  have S : ∀ m : ℕ, ConcaveOn ℝ (Ioo (0:ℝ) 1) (fun a => ∑ j ∈ Finset.range m, log (1 / (j + 1) * a + 1)) := by
-    intro m
-    induction m with
-    | zero => simpa using concaveOn_const (0:ℝ) (convex_Ioo (0:ℝ) 1)
-    | succ m ih =>
-      simp only [Finset.sum_range_succ]
-      exact ih.add (one _ _ fun a ha => by have := ha.1; positivity)
-  refine (((A.add B).add (S n)).add_const (-log (n + 1))).congr fun a ha => ?_
-  have a0 := ha.1
-  have m : 0 < 1 - a := by linarith [ha.2]
-  have q : (0:ℝ) < ∏ j ∈ Finset.range n, (1 + a / (j + 1)) := Finset.prod_pos fun i _ => by positivity
-  simp only [Pi.add_apply]
-  rw [Jc_succ a a0.ne', log_mul (mul_pos m (by positivity)).ne' (div_pos q (by positivity)).ne',
-    log_mul m.ne' (by positivity), log_div q.ne' (by positivity), log_prod fun i _ => by positivity]
-  have e1 : -1 * a + 1 = 1 - a := by ring
-  have e2 : 1 / ((n:ℝ) + 2) * a + 1 = 1 + a / (n + 2) := by ring
-  have e3 : ∑ j ∈ Finset.range n, log (1 / ((j:ℝ) + 1) * a + 1) = ∑ j ∈ Finset.range n, log (1 + a / (j + 1)) :=
-    Finset.sum_congr rfl fun j _ => by congr 1; ring
-  rw [e1, e2, e3]; ring
 /-- `H_ν` is convex in its argument -/
 lemma Hs_convex {a : ℝ} (a0 : 0 < a) (a1 : a < 1) : ConvexOn ℝ (Ici (-0.5 : ℝ)) (Hs a) := by
   refine ⟨convex_Ici _, fun x hx y hy s t s0 t0 st => ?_⟩
@@ -1173,13 +1072,18 @@ lemma M_34 {a b P q u w M : ℝ} (h : Adm a b P q u w M) (b0 : 0 < b) (ab : a + 
     exact rt _ _ _ 1 5 (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
 /-! ## Conveniences for C2-C8 -/
 /-- `η ≥ G (1 - b² - b·(F))` with `G = 1 + g b ≤ 1/G_b` (`Gb29`, `Gb36`) -/
-lemma etaB_ge {b y G : ℝ} (b0 : 0 < b) (b1 : b ≤ 1 / 3) (yl : -0.43 ≤ y) (yu : y ≤ 0.40) (G0 : 0 ≤ G)
+lemma etaB_w {b y G : ℝ} (b0 : 0 < b) (b1 : b ≤ 1 / 3) (yl : -0.55 ≤ y) (yu : y ≤ 0.40) (G0 : 0 ≤ G)
     (hG : G ≤ 1 / Real.Gamma (2 - b))
     (pos : 0 ≤ 1 - b ^ 2 - b * (0.40 + 0.97 * max (-2 * y) 0 + 1.40 * max (max (-2 * y) 0 - 0.54) 0)) :
     G * (1 - b ^ 2 - b * (0.40 + 0.97 * max (-2 * y) 0 + 1.40 * max (max (-2 * y) 0 - 0.54) 0)) ≤ etaB b y := by
   have h := (F_bound b0 b1 yl yu).2
   refine (mul_le_mul hG h pos (G0.trans hG)).trans_eq ?_
   unfold etaB; ring
+lemma etaB_ge {b y G : ℝ} (b0 : 0 < b) (b1 : b ≤ 1 / 3) (yl : -0.43 ≤ y) (yu : y ≤ 0.40) (G0 : 0 ≤ G)
+    (hG : G ≤ 1 / Real.Gamma (2 - b))
+    (pos : 0 ≤ 1 - b ^ 2 - b * (0.40 + 0.97 * max (-2 * y) 0 + 1.40 * max (max (-2 * y) 0 - 0.54) 0)) :
+    G * (1 - b ^ 2 - b * (0.40 + 0.97 * max (-2 * y) 0 + 1.40 * max (max (-2 * y) 0 - 0.54) 0)) ≤ etaB b y :=
+  etaB_w b0 b1 (by linarith) yu G0 hG pos
 /-- the identities of the rank-one choice: `k + z = 1 - dt`, `D = t d k / (1 - dt)` -/
 lemma D_rank {a b : ℝ} (a0 : 0 < a) (h : 1 - (a - b) + (a - b) * (1 - a ^ 2) / a ≠ 0) :
     let d := a - b; let k := 1 - d; let z := d * (1 - a ^ 2) / a; let t := 1 - (1 / a - a)

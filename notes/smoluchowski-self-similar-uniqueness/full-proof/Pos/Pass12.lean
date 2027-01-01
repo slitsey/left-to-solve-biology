@@ -25,43 +25,9 @@ lemma ps_hc_anti {l : ℝ} (l0 : 0 < l) (l1 : l ≤ 1) (i : ℕ) : hc l (i + 1) 
 noncomputable def ps_T (l x : ℝ) : ℝ := ∑' i : ℕ, hc l (i + 1) / (i + 1 + x / 2)
 
 lemma ps_Tsum {l x : ℝ} (l0 : 0 < l) (l1 : l < 1) (x2 : -2 < x) :
-    Summable fun i : ℕ => hc l (i + 1) / (i + 1 + x / 2) := by
-  have c : (0:ℝ) < min 1 (1 + x / 2) := lt_min one_pos (by linarith)
-  refine Summable.of_nonneg_of_le (fun i => ?_) (fun i => ?_) ((summable_hc_div l0 l1).mul_left (1 / min 1 (1 + x / 2)))
-  · have i0 := Nat.cast_nonneg (α := ℝ) i
-    exact div_nonneg (hc_nonneg l0 l1.le _) (by linarith)
-  · have i0 := Nat.cast_nonneg (α := ℝ) i
-    have h : min 1 (1 + x / 2) * ((i:ℝ) + 1) ≤ i + 1 + x / 2 := by
-      have a := mul_le_mul_of_nonneg_right (min_le_left (1:ℝ) (1 + x / 2)) i0
-      linarith [min_le_right (1:ℝ) (1 + x / 2)]
-    rw [div_mul_div_comm, one_mul]
-    exact div_le_div_of_nonneg_left (hc_nonneg l0 l1.le _) (mul_pos c (by positivity)) h
-
+    Summable fun i : ℕ => hc l (i + 1) / (i + 1 + x / 2) := Hs_sum l0 l1 (by linarith)
 lemma ps_T0 {l : ℝ} (l0 : 0 < l) (l1 : l < 1) : ps_T l 0 = 1 + l - l ^ 2 - (1 + l) * (1 - l) ^ 2 * Sl l := by
-  have s := ps_Tsum l0 l1 (x := 0) (by norm_num)
-  have e : ∑' i : ℕ, hc l (i + 1 + 1) / (((i + 1 : ℕ) : ℝ) + 1 + 0 / 2) = S2 l := by
-    refine tsum_congr fun i => ?_
-    push_cast; ring_nf
-  rw [ps_T, s.tsum_eq_zero_add, e, S2_eq l0 l1, zero_add, ps_hc1]; push_cast; ring
-
-lemma ps_Sl_ge {n : ℝ} (n0 : 0 < n) (n1 : n < 1) : 1.6449 - 1.203 * n ≤ Sl (1 - n) := by
-  obtain ⟨z, hz, _, z1⟩ := ps_z3
-  have s := Sl_summable (l := 1 - n) (by linarith) (by linarith)
-  have h := hasSum_le (fun i : ℕ => ?_) (ps_z2.sub (hz.mul_left n)) s.hasSum
-  · have := mul_le_mul_of_nonneg_left z1 n0.le
-    have e : Sl (1 - n) = ∑' k : ℕ, 1 / (((k:ℝ) + 1) * (k + 2 - (1 - n))) := rfl
-    rw [e]; linarith [ps_pi2.1]
-  have i0 := Nat.cast_nonneg (α := ℝ) i
-  have e : (i:ℝ) + 2 - (1 - n) = ((i:ℝ) + 1) + n := by ring
-  rw [e]
-  have k1 : (0:ℝ) < (i:ℝ) + 1 := by positivity
-  generalize (i:ℝ) + 1 = k at k1 ⊢
-  have e2 : 1 / (k * (k + n)) - (1 / k ^ 2 - n * (1 / k ^ 3)) = n ^ 2 / (k ^ 3 * (k + n)) := by
-    have : k + n ≠ 0 := by linarith
-    have := k1.ne'
-    field_simp; ring
-  have : 0 ≤ n ^ 2 / (k ^ 3 * (k + n)) := div_nonneg (sq_nonneg n) (mul_nonneg (pow_nonneg k1.le _) (by linarith))
-  linarith
+  rw [← Hs_zero l0 l1, ps_T, zero_div]; rfl
 
 /-- the weight of the first three coefficients -/
 noncomputable def ps_c (k : ℝ) : ℝ := 1.21 / (2 + k) + 1 / (2 * (4 + k)) + 0.87 / (3 * (6 + k))
@@ -224,17 +190,6 @@ lemma ps_Cmono {k K : ℝ} (k0 : 0 ≤ k) (kK : k ≤ K) (K2 : K < 2) : (2 - K) 
       (div_nonneg (by norm_num) (by linarith))
   exact mul_le_mul (by linarith) c c0 (by linarith)
 
-/-- COMMON-TURN (1), `K_a`. -/
-theorem ps_Ka_common {n k : ℝ} (n0 : 0.06 ≤ n) (n1 : n ≤ 0.15) (k0 : 0 ≤ k) (k1 : k ≤ 1.05) :
-    Kj (1 - n) k ≤ 2.070 + (1 - 0.85 * n) * (k / (2 - k)) ∧
-    (k ≤ 0.501 → Kj (1 - n) k ≤ 2.070 + (1 - 1.20 * n) * (k / (2 - k))) := by
-  have h : ∀ E K : ℝ, k ≤ K → K < 2 → E ≤ 0.482 + (2 - K) * ps_c K →
-      Kj (1 - n) k ≤ 2.070 + (1 - E * n) * (k / (2 - k)) := by
-    intro E K kK K2 hE
-    have := ps_Ka (E := E) n0 n1 k0 (by linarith) (by linarith [ps_Cmono k0 kK K2])
-    linarith
-  exact ⟨h _ 1.05 k1 (by norm_num) (by norm_num [ps_c]), fun k5 => h _ 0.501 k5 (by norm_num) (by norm_num [ps_c])⟩
-
 /-- NEXT-SIGN (1). -/
 theorem ps_Ka_next {n k : ℝ} (n0 : 0.1 ≤ n) (n1 : n ≤ 0.15) (k0 : 0 ≤ k) :
     (k ≤ 0.40 → Kj (1 - n) k ≤ 2.066 + (1 - 1.55 * n) * (k / (2 - k))) ∧
@@ -315,7 +270,7 @@ theorem ps_Ka_neg {n k : ℝ} (n0 : 0.06 ≤ n) (n1 : n ≤ 0.15) (k0 : -0.12 �
 /-- `Σ h_i(b)/i + b ≤ 2.664 b`. -/
 lemma ps_S_b {b : ℝ} (b0 : 0 < b) (b1 : b ≤ 0.15) :
     b + ps_T b 0 ≤ b * (2.665) ∧ (b ≤ 0.13 → b + ps_T b 0 ≤ b * 2.664) := by
-  obtain ⟨z, hz, _, z1⟩ := ps_z3
+  obtain ⟨z, hz, z1⟩ := ps_z3
   have s := Sl_summable (l := b) b0.le (by linarith)
   have h1 := tel_hasSum (a := 1) one_pos
   rw [div_one] at h1
@@ -553,34 +508,7 @@ lemma ps_exp3 {y : ℝ} (y0 : 0 ≤ y) (y1 : y ≤ 1) : exp y ≤ 1 + y + y ^ 2 
 lemma ps_iGb {b : ℝ} (b0 : 0 < b) (b1 : b ≤ 0.13) : 1 / Gamma (2 - b) ≤ 1 + 0.423 * b := by
   have G0 : 0 < Gamma (2 - b) := Gamma_pos_of_pos (by linarith)
   have e : 1 / Gamma (2 - b) = exp (-lG (2 - b)) := by rw [lG, exp_neg, exp_log G0, one_div]
-  have g := ps_gauss (s := -b) (by linarith) (by linarith)
-  have el : lG (2 - b) = lG (1 + -b) + log (1 - b) := by
-    rw [show 2 - b = (1 + -b) + 1 by ring, lG_succ (by linarith), ← sub_eq_add_neg]
-  have tl := (hasSum_nat_add_iff' 1).2 g
-  simp only [Finset.sum_range_one, Nat.cast_zero, zero_add, div_one] at tl
-  have g1 : ps_g (-b) = -b - log (1 - b) := by rw [ps_g, ← sub_eq_add_neg]
-  have s2 := (hasSum_nat_add_iff' 1).2 ps_z2
-  simp only [Finset.sum_range_one, Nat.cast_zero, zero_add, one_pow, div_one] at s2
-  have low := hasSum_le (fun i : ℕ => ?_) (s2.mul_left (b ^ 2 / 2)) tl
-  swap
-  · have i0 := Nat.cast_nonneg (α := ℝ) i
-    have m2 : (2:ℝ) ≤ ((i + 1 : ℕ) : ℝ) + 1 := by push_cast; linarith
-    generalize ((i + 1 : ℕ) : ℝ) + 1 = m at m2 ⊢
-    have y0 : 0 ≤ b / m := div_nonneg b0.le (by linarith)
-    have y1 : b / m ≤ b / 2 := div_le_div_of_nonneg_left b0.le (by norm_num) m2
-    have h := (ps_g_neg y0 y1 (by linarith)).1
-    rw [neg_div]
-    refine le_trans ?_ h
-    have : b ^ 2 / 2 * (1 / m ^ 2) = (b / m) ^ 2 / 2 := by ring
-    have := pow_nonneg y0 3
-    linarith
-  have gm := ps_gamma
-  have p2 := ps_pi2
-  have q := mul_le_mul_of_nonneg_left (show 0.6449 ≤ π ^ 2 / 6 - 1 by linarith [p2.1]) (by positivity : 0 ≤ b ^ 2 / 2)
-  have gb := mul_le_mul_of_nonneg_right gm.1 b0.le
-  have up : -lG (2 - b) ≤ 0.423 * b - 0.3 * b ^ 2 := by
-    have := sq_nonneg b
-    linarith
+  have up := ps_Gb_up b0.le (by linarith : b ≤ 0.15)
   have low0 : 0 ≤ -lG (2 - b) := by
     have := Gamma_le_one (x := 2 - b) (by linarith) (by linarith)
     have := log_nonpos G0.le this

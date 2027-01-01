@@ -63,6 +63,14 @@ def Good (a b F σ : ℝ) (c : Corr) (C : ℝ → ℝ) (P q u w : ℝ) : Prop :=
   (-0.43 ≤ gmB a b F σ c P q u w ∧ gmB a b F σ c P q u w ≤ 0.40) ∧
   Qtl a b F c P q * C (q / Qtl a b F c P q) < Ncost a b F σ c P q u w
 
+/-- the same with the full range of the second shift -/
+def GoodW (a b F σ : ℝ) (c : Corr) (C : ℝ → ℝ) (P q u w : ℝ) : Prop :=
+  (-0.99 ≤ gmA a b F σ c P q u w ∧ gmA a b F σ c P q u w ≤ 0.99) ∧
+  (-0.55 ≤ gmB a b F σ c P q u w ∧ gmB a b F σ c P q u w ≤ 0.40) ∧
+  Qtl a b F c P q * C (q / Qtl a b F c P q) < Ncost a b F σ c P q u w
+lemma Good.w {a b F σ : ℝ} {c : Corr} {C : ℝ → ℝ} {P q u w : ℝ} (h : Good a b F σ c C P q u w) : GoodW a b F σ c C P q u w :=
+  ⟨h.1, ⟨by linarith [h.2.1.1], h.2.1.2⟩, h.2.2⟩
+
 /-! ## `Q_*` and the corners -/
 lemma fQ_bd {a b F q : ℝ} (F0 : 0 < F) (q0 : 0 < q) : 0 ≤ fQ a b F q ∧ fQ a b F q ≤ 1 :=
   ⟨le_min zero_le_one (mul_nonneg F0.le (rpow_nonneg q0.le _)), min_le_left _ _⟩
@@ -157,20 +165,19 @@ lemma corr_deriv (c : Corr) {h h' : ℝ → ℝ} (d : ∀ t, HasDerivAt h (h' t)
   · exact (c.dB _ k).comp t (d t)
 
 /-! ## The theorem -/
-theorem inj_both {a b F σ v s₀ l : ℝ} (hb : 0 < b) (hab : b < a) (hs : a + b < 1) (b13 : b ≤ 1 / 3) (F0 : 0 < F)
+theorem inj_gen {a b F σ v s₀ l : ℝ} (hb : 0 < b) (hab : b < a) (hs : a + b < 1) (b13 : b ≤ 1 / 3) (F0 : 0 < F)
     (σ0 : 0 < σ) (σ1 : σ < a - b) (c : Corr) (C : ℝ → ℝ) (cC : Continuous C)
     (quad : ∀ ρ y U Z : ℝ, let k := 1 - (a - b); let z := (a - b) * (1 - a ^ 2) / a
       0 ≤ C ρ * y ^ 2 + v * (1 - σ) * U ^ 2 + s₀ * (2 * σ - 1) * U * Z + l * σ * Z ^ 2
         + y * ((ρ * k - v - s₀) * U + (s₀ - l - ρ * z) * Z))
-    (H : ∀ P q u w M : ℝ, Pt a b P q u w M → Good a b F σ c C P q u w) : InjAt a b := by
+    (H : ∀ φ, Pr a b φ → ∀ t, GoodW a b F σ c C (Pp a b (dens φ) t) (Qp a b (dens φ) t) (sl a (dens φ) t) (sl b (dens φ) t)) :
+    InjAt a b := by
   intro φ ξ p e lin z
-  obtain ⟨Y, CY, bY, bY', dY, inj⟩ := prim_input hb hab hs p e lin z
+  obtain ⟨Y, CY, bY, bY', dY, inj⟩ := prim_input hb hab.le hs p e lin z
   apply inj
   have A := fun t => adm hb hab hs p t
   have PQ := fun t => PQ_deriv hb hab hs p t
-  have G : ∀ t, Good a b F σ c C (Pp a b (dens φ) t) (Qp a b (dens φ) t) (sl a (dens φ) t) (sl b (dens φ) t) := fun t =>
-    H _ _ _ _ _ ⟨A t, fun c0 c1 c00 c10 tan => ⟨ceil_tan hb hab hs p c00 c10 tan t,
-      slope_W hb hab hs p (fun s => ceil_tan hb hab hs p c00 c10 tan s) t⟩⟩
+  have G := H φ p
   set P := Pp a b (dens φ) with hP
   set Q := Qp a b (dens φ) with hQ
   set u := sl a (dens φ)
@@ -179,8 +186,7 @@ theorem inj_both {a b F σ v s₀ l : ℝ} (hb : 0 < b) (hab : b < a) (hs : a + 
   have a0 : 0 < a := by linarith
   have a1 : a < 1 := by linarith
   have b1 : b < 1 := by linarith
-  have m0 : 0 < 1 - b := by linarith
-  have n0 : 0 < 1 - a := by linarith
+  have L := fun t => (A t).le_one hb b1 a0
   have Ppos := fun t => (A t).P0
   have Qpos := fun t => (A t).Q0
   have cP : Continuous P := continuous_iff_continuousAt.2 fun t => (PQ t).1.continuousAt
@@ -191,16 +197,6 @@ theorem inj_both {a b F σ v s₀ l : ℝ} (hb : 0 < b) (hab : b < a) (hs : a + 
     have e : u = fun t => 1 - b - deriv P t / P t := funext fun t => by
       rw [(PQ t).1.deriv, mul_div_cancel_left₀ _ (Ppos t).ne']; ring
     rw [e]; exact ((measurable_deriv P).div cP.measurable).const_sub _
-  have P1 : ∀ t, P t ≤ 1 := fun t => by
-    by_contra h
-    have h' := not_le.1 h
-    have : (1:ℝ) ≤ (2 * P t) ^ (b / (1 - b)) := Real.one_le_rpow (by linarith) (div_nonneg hb.le m0.le)
-    have := (le_mul_of_one_le_right (A t).P0.le this).trans (A t).Pw
-    linarith [(A t).wu, (A t).u1]
-  have Q1 : ∀ t, Q t ≤ 1 := fun t => by
-    refine (A t).Q2.trans ?_
-    rw [div_le_one (lt_min (by positivity) two_pos)]
-    exact le_min (Real.one_le_rpow (by norm_num) a0.le) one_le_two
   have w0 : ∀ t, 0 < w t := fun t => (A t).w0
   have w1 : ∀ t, w t < 1 := fun t => (A t).wu.trans_lt (A t).u1
   have u0 : ∀ t, 0 < u t := fun t => (w0 t).trans_le (A t).wu
@@ -218,15 +214,9 @@ theorem inj_both {a b F σ v s₀ l : ℝ} (hb : 0 < b) (hab : b < a) (hs : a + 
   have qpos : ∀ t, 0 < q t := fun t => by rw [eq1]; positivity
   set lo := F ^ (-p0) * exp (-p0) * exp (-c.Bb) with hlo
   have lo0 : 0 < lo := by have := rpow_pos_of_pos F0 (-p0); positivity
-  set hi := max (F ^ (-p0)) 1 * exp c.Bb with hhi
-  have bq : ∀ t, lo ≤ q t ∧ q t ≤ hi := fun t => by
-    have h := Qst_bd hb a0 F0 (Qpos t)
-    have B := abs_le.1 (c.bB (log (P t)))
-    rw [← hp0] at h
-    have s0 : 0 ≤ Qst a b F (Q t) := le_trans (by have := rpow_pos_of_pos F0 (-p0); positivity) h.1
-    exact ⟨mul_le_mul h.1 (exp_le_exp.2 B.1) (exp_pos _).le s0,
-      mul_le_mul (h.2.trans (max_le_max le_rfl (Q1 t))) (exp_le_exp.2 B.2) (exp_pos _).le
-        (zero_le_one.trans (le_max_right _ _))⟩
+  have bq : ∀ t, lo ≤ q t := fun t =>
+    mul_le_mul (Qst_bd hb a0 F0 (Qpos t)).1 (exp_le_exp.2 (abs_le.1 (c.bB (log (P t)))).1) (exp_pos _).le
+      (by rw [(Qst_eq hb a0 F0 (Qpos t)).1]; positivity)
   have dlogP : ∀ t, HasDerivAt (fun t => log (P t)) (1 - u t - b) t := fun t =>
     ((PQ t).1.log (Ppos t).ne').congr_deriv (by have := (Ppos t).ne'; field_simp)
   set S : Set ℝ := {t | log (P t) ∈ c.K ∧ 1 - u t - b ≠ 0} with hS
@@ -263,7 +253,7 @@ theorem inj_both {a b F σ v s₀ l : ℝ} (hb : 0 < b) (hab : b < a) (hs : a + 
   set γa : ℝ → ℝ := fun t => gmA a b F σ c (P t) (Q t) (u t) (w t) with hγa
   set γb : ℝ → ℝ := fun t => gmB a b F σ c (P t) (Q t) (u t) (w t) with hγb
   have ga : ∀ t, -0.99 ≤ γa t ∧ γa t ≤ 0.99 := fun t => (G t).1
-  have gb : ∀ t, -0.43 ≤ γb t ∧ γb t ≤ 0.40 := fun t => (G t).2.1
+  have gb : ∀ t, -0.55 ≤ γb t ∧ γb t ≤ 0.40 := fun t => (G t).2.1
   have mγa : Measurable γa := by
     have := cP.measurable; have := cw.measurable; have := c.mβ
     have e : γa = fun t => σ + (1 - f t) * (1 - a - w t) / 2 - c.β (log (P t)) * (1 - u t - b) / 2 := rfl
@@ -273,55 +263,6 @@ theorem inj_both {a b F σ v s₀ l : ℝ} (hb : 0 < b) (hab : b < a) (hs : a + 
     have e : γb = fun t => -((1 + (a - b) - 2 * σ) - (1 - u t) - f t * w t - (1 - f t) * (1 - a)
         + 2 * (c.β (log (P t)) * (1 - u t - b) / 2)) / 2 := rfl
     rw [e]; fun_prop
-  set Ka : ℝ → ℝ := fun t => Kbas a (a - b) (2 * (γa t - (a - b))) with hKa
-  set Kb : ℝ → ℝ := fun t => Ktri b (γb t) with hKb
-  have ha2 : ∀ t, (a - b) + 2 * (γa t - (a - b)) / 2 = γa t := fun t => by ring
-  have hb2 : ∀ t, (0:ℝ) + 2 * γb t / 2 = γb t := fun t => by ring
-  have gap_a : ∀ t, |(a - b) + 2 * (γa t - (a - b)) / 2| ≤ 1 - 0.01 := fun t => by
-    rw [ha2, abs_le]; constructor <;> linarith [ga t]
-  have gap_b : ∀ t, |(0:ℝ) + 2 * γb t / 2| ≤ 1 - 0.01 := fun t => by
-    rw [hb2, abs_le]; constructor <;> linarith [gb t]
-  have kca : KC a (a - b) (fun t => 2 * (γa t - (a - b))) Ka := Or.inl fun _ => rfl
-  have kcb : KC b 0 (fun t => 2 * γb t) (fun t => Kbas b 0 (2 * γb t)) := Or.inl fun _ => rfl
-  obtain ⟨Ca, hCa⟩ := KC_bd a0 a1 d0.le (by linarith) (by norm_num : (0:ℝ) < 0.01) gap_a kca
-  have mKa : Measurable Ka := KC_meas a0 a1 d0.le (by linarith) (by norm_num : (0:ℝ) < 0.01)
-    (h := fun t => 2 * (γa t - (a - b))) ((mγa.sub_const _).const_mul _) gap_a kca
-  obtain ⟨C1, hC1⟩ := KC_bd hb b1 le_rfl one_pos (by norm_num : (0:ℝ) < 0.01) gap_b kcb
-  have eKb : ∀ t, Kb t = Kbas b 0 (2 * γb t) + b * (Dtri (γb t) - Xtri (γb t) ^ 2 / Etri (γb t)) := fun t => by
-    have e : ∑' i : ℕ, hc b (i + 1) * (2 * γb t / 2) / (i + 1 + 0 + 2 * γb t / 2) = γb t * Hs b (γb t) := by
-      rw [Hs, ← tsum_mul_left]; refine tsum_congr fun i => ?_
-      rw [add_zero, show 2 * γb t / 2 = γb t by ring]; ring
-    simp only [hKb, Ktri, Ltri, Kbas, e]
-    have := hb.ne'
-    field_simp; ring
-  have mKb : Measurable Kb := by
-    rw [show Kb = _ from funext eKb]
-    refine (KC_meas hb b1 le_rfl one_pos (by norm_num : (0:ℝ) < 0.01) (h := fun t => 2 * γb t)
-      (mγb.const_mul _) gap_b kcb).add ?_
-    unfold Dtri Xtri Etri Dtri
-    fun_prop
-  have cE : ContinuousOn (fun y => b * (Dtri y - Xtri y ^ 2 / Etri y)) (Icc (-0.43) 0.40) := by
-    have n1 : ∀ y ∈ Icc (-0.43 : ℝ) 0.40, 1 + y ≠ 0 ∧ 2 + y ≠ 0 ∧ 3 + y ≠ 0 := fun y hy =>
-      ⟨by linarith [hy.1], by linarith [hy.1], by linarith [hy.1]⟩
-    have cD : ContinuousOn Dtri (Icc (-0.43) 0.40) := by
-      unfold Dtri
-      refine ((ContinuousOn.div (by fun_prop) (by fun_prop) fun y hy => (n1 y hy).1).add
-        (ContinuousOn.div (by fun_prop) (by fun_prop) fun y hy => (n1 y hy).2.1)).add
-        (ContinuousOn.div (by fun_prop) (by fun_prop) fun y hy => (n1 y hy).2.2)
-    have cX : ContinuousOn Xtri (Icc (-0.43) 0.40) := by unfold Xtri; fun_prop
-    have cEt : ContinuousOn Etri (Icc (-0.43) 0.40) := by
-      unfold Etri
-      refine (((ContinuousOn.sub (by fun_prop) (ContinuousOn.div (by fun_prop) (by fun_prop) fun y hy => ?_)).sub
-        (ContinuousOn.div (by fun_prop) (by fun_prop) fun y hy => ?_)).sub
-        (ContinuousOn.div (by fun_prop) (by fun_prop) fun y hy => ?_))
-      · exact mul_ne_zero (by norm_num) (n1 y hy).1
-      · exact mul_ne_zero (by norm_num) (n1 y hy).2.1
-      · exact mul_ne_zero (by norm_num) (n1 y hy).2.2
-    exact (cD.sub ((cX.pow 2).div cEt fun y hy => (Etri_pos hy.1 hy.2).ne')).const_smul b
-  obtain ⟨C2, hC2⟩ := isCompact_Icc.exists_bound_of_continuousOn cE
-  have hCb : ∀ t, |Kb t| ≤ C1 + C2 := fun t => by
-    rw [eKb]
-    exact (abs_add_le _ _).trans (add_le_add (hC1 t) (by simpa only [Real.norm_eq_abs] using hC2 _ ⟨(gb t).1, (gb t).2⟩))
   -- the weight
   set D := a - b - σ with hD
   have D0 : 0 < D := by linarith
@@ -334,139 +275,181 @@ theorem inj_both {a b F σ v s₀ l : ℝ} (hb : 0 < b) (hab : b < a) (hs : a + 
     refine (d1.div (dq t ht) (qpos t).ne').congr_deriv ?_
     have := (qpos t).ne'
     simp only [hW]; field_simp
-  have CY0 : 0 ≤ CY := by
-    have := (abs_nonneg _).trans (bY 0); simpa using this
-  have sq : ∀ (R V : ℝ → ℝ), Continuous R → (∀ t, 0 < R t) → (∀ t, R t ≤ 1) → AEStronglyMeasurable V volume →
-      (∀ t, |V t| ≤ CY * min (exp ((1 - b) * t)) (exp (-((1 - a) * t)))) → Integrable fun t => W t * R t * V t ^ 2 := by
-    intro R V cR R0 R1 mV bV
-    set ε := min (1 - b - D) (1 - a) with hε
-    have ε0 : 0 < ε := lt_min (by linarith) n0
-    refine int_exp2 (((cW.mul cR).aestronglyMeasurable).mul (mV.pow 2)) (K := CY^2 / lo) ε0 ?_ ?_
-    all_goals
-      intro t ht
-      rw [abs_of_nonneg (mul_nonneg (mul_nonneg (W0 t).le (R0 t).le) (sq_nonneg _))]
-    all_goals
-      have h2 : W t * R t ≤ exp (-(2 * D * t)) / lo :=
-        (mul_le_of_le_one_right (W0 t).le (R1 t)).trans
-          (div_le_div_of_nonneg_left (exp_pos _).le lo0 (bq t).1)
-    · have h1 : V t ^ 2 ≤ (CY * exp ((1 - b) * t)) ^ 2 := by
-        rw [← sq_abs]
-        exact pow_le_pow_left₀ (abs_nonneg _) ((bV t).trans (mul_le_mul_of_nonneg_left (min_le_left _ _) CY0)) 2
-      refine (mul_le_mul h2 h1 (sq_nonneg _) (div_nonneg (exp_pos _).le lo0.le)).trans ?_
-      have e : exp (-(2 * D * t)) / lo * (CY * exp ((1 - b) * t)) ^ 2 = CY^2 / lo * exp (2 * (1 - b - D) * t) := by
-        rw [show 2 * (1 - b - D) * t = -(2 * D * t) + ((2:ℕ):ℝ) * ((1 - b) * t) by push_cast; ring, exp_add, exp_nat_mul]
-        ring
-      rw [e]
-      refine mul_le_mul_of_nonneg_left (exp_le_exp.2 ?_) (div_nonneg (sq_nonneg _) lo0.le)
-      have : ε ≤ 2 * (1 - b - D) := (min_le_left _ _).trans (by linarith)
-      exact mul_le_mul_of_nonpos_right this ht
-    · have h1 : V t ^ 2 ≤ (CY * exp (-((1 - a) * t))) ^ 2 := by
-        rw [← sq_abs]
-        exact pow_le_pow_left₀ (abs_nonneg _) ((bV t).trans (mul_le_mul_of_nonneg_left (min_le_right _ _) CY0)) 2
-      refine (mul_le_mul h2 h1 (sq_nonneg _) (div_nonneg (exp_pos _).le lo0.le)).trans ?_
-      have e : exp (-(2 * D * t)) / lo * (CY * exp (-((1 - a) * t))) ^ 2 = CY^2 / lo * exp (-(2 * (1 - a + D) * t)) := by
-        rw [show -(2 * (1 - a + D) * t) = -(2 * D * t) + ((2:ℕ):ℝ) * (-((1 - a) * t)) by push_cast; ring,
-          exp_add, exp_nat_mul]
-        ring
-      rw [e]
-      refine mul_le_mul_of_nonneg_left (exp_le_exp.2 (neg_le_neg ?_)) (div_nonneg (sq_nonneg _) lo0.le)
-      have : ε ≤ 2 * (1 - a + D) := (min_le_right _ _).trans (by linarith)
-      exact mul_le_mul_of_nonneg_right this ht
-  have mY' : AEStronglyMeasurable (PrimRHS a b P Q Y) volume := by
-    rw [show PrimRHS a b P Q Y = deriv Y from funext fun t => ((dY t).deriv).symm]
-    exact (measurable_deriv Y).aestronglyMeasurable
-  have i1a := sq Q Y cQ Qpos Q1 cY.aestronglyMeasurable bY
-  have i2a := sq Q _ cQ Qpos Q1 mY' bY'
-  have i1b := sq P Y cP Ppos P1 cY.aestronglyMeasurable bY
-  have i2b := sq P _ cP Ppos P1 mY' bY'
-  -- channel a
-  set Ma : ℝ → ℝ := fun t => W t * Q t with hMa
-  set ha : ℝ → ℝ := fun t => -(2 * D) - q' t + (1 - a - w t) with hha
-  have dMa : ∀ t, t ∉ S → HasDerivAt Ma (Ma t * ha t) t := fun t ht =>
-    ((dW t ht).mul (PQ t).2.1).congr_deriv (by
-      change _ = W t * Q t * ha t
-      simp only [hha]; change _ * Q t + W t * (Q t * (1 - a - w t)) = _; ring)
-  have eha : ∀ t, ha t / 2 = γa t - (a - b) := fun t => by
-    simp only [hha, hq', hγa, gmA, dlt, hf, hD]; ring
-  have mha : Measurable ha := (mq'.const_sub _).add (cw.measurable.const_sub _)
-  obtain ⟨_, _, _, ia, iT, _, _, le, _⟩ := pr_shortO (j := a) (τ := a - b) (δ := 0.01) a0 a1 d0.le (by linarith)
-    (by norm_num) (M := Ma) (M' := ha) (fun t => mul_pos (W0 t) (Qpos t)) cS (cW.mul cQ) mha dMa dY
-    (fun t => by rw [eha]; linarith [ga t]) (fun t => by rw [eha]; linarith [ga t]) i1a i2a
-  have sa : ∫ t, W t * Q t * Ka t * Y t ^ 2 ≤ ∫ t, W t * Q t * Y t * ((1 - a ^ 2 - a) * Y t
-      + ∑' i : ℕ, hc a (i + 1) * (Y t - (i + 1 + (a - b)) * Rf (i + 1 + (a - b)) Y t)) := by
-    have x := i1a.const_mul (1 - a ^ 2 - a)
-    have el : ∫ t, W t * Q t * Ka t * Y t ^ 2 = (1 - a ^ 2 - a) * (∫ t, Ma t * Y t ^ 2)
-        + ∫ t, Ma t * Y t ^ 2 * ∑' i : ℕ, hc a (i + 1) * (ha t / 2) / (i + 1 + (a - b) + ha t / 2) := by
-      rw [← integral_const_mul]
-      erw [← integral_add x iT]
-      congr 1; funext t
-      have e : 2 * (γa t - (a - b)) / 2 = ha t / 2 := by rw [eha]; ring
-      simp only [hKa, Kbas, e, hMa]; ring
-    have er : ∫ t, W t * Q t * Y t * ((1 - a ^ 2 - a) * Y t
-          + ∑' i : ℕ, hc a (i + 1) * (Y t - (i + 1 + (a - b)) * Rf (i + 1 + (a - b)) Y t))
-        = (1 - a ^ 2 - a) * (∫ t, Ma t * Y t ^ 2)
-          + ∫ t, Ma t * Y t * ∑' i : ℕ, hc a (i + 1) * (Y t - (i + 1 + (a - b)) * Rf (i + 1 + (a - b)) Y t) := by
-      rw [← integral_const_mul]
-      erw [← integral_add x ia]
-      congr 1; funext t; simp only [hMa]; ring
-    rw [el, er]
-    exact add_le_add le_rfl le
-  -- channel b
-  set Mb : ℝ → ℝ := fun t => W t * P t with hMb
-  set hbb : ℝ → ℝ := fun t => -(2 * D) - q' t + (1 - u t - b) with hhb
-  have dMb : ∀ t, t ∉ S → HasDerivAt Mb (Mb t * hbb t) t := fun t ht =>
-    ((dW t ht).mul (PQ t).1).congr_deriv (by
-      change _ = W t * P t * hbb t
-      simp only [hhb]; change _ * P t + W t * (P t * (1 - u t - b)) = _; ring)
-  have ehb : ∀ t, hbb t / 2 = γb t := fun t => by
-    simp only [hhb, hq', hγb, gmB, dlt, hf, hD]; ring
-  have mhb : Measurable hbb := (mq'.const_sub _).add ((mu.const_sub _).sub_const _)
-  have iK : Integrable fun t => Mb t * Ktri b (hbb t / 2) * Y t ^ 2 := by
-    refine (i1b.bdd_mul (c := C1 + C2) (f := Kb) mKb.aestronglyMeasurable
-      (.of_forall fun t => (Real.norm_eq_abs _).le.trans (hCb t))).congr (.of_forall fun t => ?_)
-    simp only [ehb, hKb, hMb]; ring
-  have cb := short_tri (b := b) hb b13 cS (cW.mul cP) mhb (fun t => mul_pos (W0 t) (Ppos t)) dMb dY
-    (fun t => by rw [ehb]; exact gb t) i1b i2b iK
-  have eK : (fun t => Ktri b (hbb t / 2)) = Kb := funext fun t => by rw [ehb]
-  rw [eK] at cb
-  set CC := max (max (2 + c.Bb * 2) hi) (max (max Ca (C1 + C2)) (max CY 1)) with hCC
-  have k1 : 2 + c.Bb * 2 ≤ CC := le_trans (le_max_left _ _) (le_max_left _ _)
-  have k2 : hi ≤ CC := le_trans (le_max_right _ _) (le_max_left _ _)
-  have k3 : Ca ≤ CC := le_trans (le_max_left _ _) (le_trans (le_max_left _ _) (le_max_right _ _))
-  have k4 : C1 + C2 ≤ CC := le_trans (le_max_right _ _) (le_trans (le_max_left _ _) (le_max_right _ _))
-  have k5 : CY ≤ CC := le_trans (le_max_left _ _) (le_trans (le_max_right _ _) (le_max_right _ _))
-  have k6 : 1 ≤ CC := le_trans (le_max_right _ _) (le_trans (le_max_right _ _) (le_max_right _ _))
-  refine prim_bothO hb hab hs (P := P) (Q := Q) (q := q) (q' := q') (Ka := Ka) (Kb := Kb) (Cst := fun t => C (Q t / q t))
-    (σ := σ) (v := v) (s₀ := s₀) (l := l) (C := CC) (δ := lo) σ0 σ1
-    (fun t => ⟨Ppos t, (P1 t).trans k6, Qpos t, (Q1 t).trans k6⟩) cP cQ dY
-    (fun t => (bY t).trans (mul_le_mul_of_nonneg_right k5 (le_min (exp_pos _).le (exp_pos _).le)))
-    lo0 (fun t => ⟨(bq t).1, (bq t).2.trans k2⟩) cS cq mq' dq (fun t => (bq' t).trans k1) ia cb.2
-    (fun t => ⟨(hCa t).trans k3, (hCb t).trans k4⟩) mKa mKb sa cb.1 (fun t y U Z => quad _ y U Z) (fun t => ?_)
-  have h := (G t).2.2
-  refine lt_of_lt_of_eq h ?_
-  have eA : Ka t = 1 - a ^ 2 - a + (γa t - (a - b)) * Hs a (γa t) := by
-    simp only [hKa, Kbas]
-    rw [Hs, ← tsum_mul_left]
-    refine congrArg _ (tsum_congr fun i => ?_)
-    rw [show 2 * (γa t - (a - b)) / 2 = γa t - (a - b) by ring,
-      show (i:ℝ) + 1 + (a - b) + (γa t - (a - b)) = i + 1 + γa t by ring]
+  have mW' : Measurable fun t => -(2 * D) - q' t := mq'.const_sub _
+  have bW' : ∀ t, |-(2 * D) - q' t| ≤ 2 * D + (2 + c.Bb * 2) := fun t => by
+    refine (abs_sub _ _).trans (add_le_add ?_ (bq' t))
+    rw [abs_neg, abs_of_nonneg (by linarith)]
+  have wW := Wgt.off cS cW mW' bW' W0 dW
+  have eB : PrB (fun t => exp (-(2 * D * t))) 1 (-(2 * D)) (2 * D) :=
+    pr_of (fun t => by rw [abs_of_pos (exp_pos _), one_mul, neg_mul]) (fun t => by rw [abs_of_pos (exp_pos _), one_mul])
+  -- `L Y`, `R Y`
+  obtain ⟨yB, ⟨KU, uB⟩, ⟨KZ, zB⟩, dU, dZ⟩ := pr_Y hb hab.le hs cY bY
+  set U := Lf (1 - (a - b)) Y with hU
+  set Z := Rf (a - b) Y with hZ
+  have cU : Continuous U := continuous_iff_continuousAt.2 fun t => (dU t).continuousAt
+  have cZ : Continuous Z := continuous_iff_continuousAt.2 fun t => (dZ t).continuousAt
+  have E : ∀ (f g : ℝ → ℝ) (K1 K2 α β : ℝ), Measurable f → Measurable g → a - b ≤ α → a - b ≤ β → PrB f K1 α (1 - a) →
+      PrB g K2 β (1 - a) → Integrable (fun t => exp (-(2 * D * t)) * f t * g t) ∧
+        Tendsto (fun t => exp (-(2 * D * t)) * f t * g t) atTop (𝓝 0) ∧
+        Tendsto (fun t => exp (-(2 * D * t)) * f t * g t) atBot (𝓝 0) := fun f g K1 K2 α β mf mg hα hβ hf hg => by
+    have h := pr_prod (pr_prod eB hf le_rfl le_rfl) hg le_rfl le_rfl
+    exact ⟨pr_exp (by linarith) (by linarith) (by fun_prop) h, pr_top (by linarith) h, pr_bot (by linarith) h⟩
+  have mY' : Measurable (PrimRHS a b P Q Y) := by
+    rw [show PrimRHS a b P Q Y = deriv Y from funext fun t => ((dY t).deriv).symm]; exact measurable_deriv Y
+  have sq : ∀ f : ℝ → ℝ, Measurable f → (∀ t, |f t| ≤ CY * min (exp ((1 - b) * t)) (exp (-((1 - a) * t)))) →
+      Integrable fun t => W t * f t ^ 2 := fun f mf bf => by
+    have B := (pr_min bf).2
+    refine ((E f f _ _ _ _ mf mf (by linarith) (by linarith) B B).1.bdd_mul (c := 1 / lo) (f := fun t => 1 / q t)
+      (cq.measurable.const_div 1).aestronglyMeasurable (.of_forall fun t => ?_)).congr
+      (.of_forall fun t => by simp only [hW]; ring)
+    rw [norm_of_nonneg (div_nonneg zero_le_one (qpos t).le)]
+    exact one_div_le_one_div_of_le lo0 (bq t)
+  have i1 := sq Y cY.measurable bY
+  have i2 := sq _ mY' bY'
+  have wt : ∀ R f : ℝ → ℝ, Continuous R → (∀ t, |R t| ≤ 1) → (Integrable fun t => W t * f t ^ 2) →
+      Integrable fun t => W t * R t * f t ^ 2 := fun R f cR bR i =>
+    (i.bdd_mul cR.aestronglyMeasurable (.of_forall bR)).congr (.of_forall fun t => by ring)
+  have bP : ∀ t, |P t| ≤ 1 := fun t => by rw [abs_of_pos (Ppos t)]; exact (L t).1
+  have bQ : ∀ t, |Q t| ≤ 1 := fun t => by rw [abs_of_pos (Qpos t)]; exact (L t).2
+  -- the two short channels
+  have eha : ∀ t, (-(2 * D) - q' t + (1 - a - w t)) / 2 = γa t - (a - b) := fun t => by
+    simp only [hq', hγa, gmA, dlt, hf, hD]; ring
+  have ehb : ∀ t, (-(2 * D) - q' t + (1 - u t - b)) / 2 = γb t := fun t => by
+    simp only [hq', hγb, gmB, dlt, hf, hD]; ring
+  have mha : Measurable fun t => -(2 * D) - q' t + (1 - a - w t) := mW'.add (cw.measurable.const_sub _)
+  have mhb : Measurable fun t => -(2 * D) - q' t + (1 - u t - b) := mW'.add ((mu.const_sub _).sub_const _)
+  have gap_a : ∀ t, |(a - b) + (-(2 * D) - q' t + (1 - a - w t)) / 2| ≤ 1 - 0.01 := fun t => by
+    rw [eha, abs_le]; constructor <;> linarith [ga t]
+  have gap_b : ∀ t, |0 + (-(2 * D) - q' t + (1 - u t - b)) / 2| ≤ 1 - 0.01 := fun t => by
+    rw [ehb, abs_le]; constructor <;> linarith [gb t]
+  set Ka : ℝ → ℝ := fun t => Kbas a (a - b) (-(2 * D) - q' t + (1 - a - w t)) with hKa
+  set Kb : ℝ → ℝ := fun t => Ktri b ((-(2 * D) - q' t + (1 - u t - b)) / 2) with hKb
+  have kca : KC a (a - b) _ Ka := Or.inl fun _ => rfl
+  have kcb : KC b 0 (fun t => -(2 * D) - q' t + (1 - u t - b)) _ := Or.inl fun _ => rfl
+  obtain ⟨Ca, hCa⟩ := KC_bd a0 a1 d0.le (by linarith) (by norm_num : (0:ℝ) < 0.01) gap_a kca
+  have mKa : Measurable Ka := KC_meas a0 a1 d0.le (by linarith) (by norm_num : (0:ℝ) < 0.01) mha gap_a kca
+  obtain ⟨C1, hC1⟩ := KC_bd hb b1 le_rfl one_pos (by norm_num : (0:ℝ) < 0.01) gap_b kcb
+  have eKb : ∀ t, Kb t = Kbas b 0 (-(2 * D) - q' t + (1 - u t - b))
+      + b * (Dtri (γb t) - Xtri (γb t) ^ 2 / Etri (γb t)) := fun t => by
+    simp only [hKb, Kbas, ehb, add_zero, Ktri, Ltri, Hs]
+    have e : ∑' i : ℕ, hc b (i + 1) * γb t / (i + 1 + γb t) = γb t * ∑' i : ℕ, hc b (i + 1) / (i + 1 + γb t) := by
+      rw [← tsum_mul_left]; exact tsum_congr fun i => by ring
+    rw [e]
+    have := hb.ne'
+    field_simp; ring
+  have mKb : Measurable Kb := by
+    rw [show Kb = _ from funext eKb]
+    refine (KC_meas hb b1 le_rfl one_pos (by norm_num : (0:ℝ) < 0.01) mhb gap_b kcb).add ?_
+    unfold Dtri Xtri Etri Dtri
+    fun_prop
+  have cE : ContinuousOn (fun y => b * (Dtri y - Xtri y ^ 2 / Etri y)) (Icc (-0.55) 0.40) := by
+    have cD : ContinuousOn Dtri (Icc (-0.55) 0.40) := by
+      unfold Dtri; fun_prop (disch := (intro y hy; exact (by linarith [hy.1] : (0:ℝ) < _).ne'))
+    have cX : ContinuousOn Xtri (Icc (-0.55) 0.40) := by unfold Xtri; fun_prop
+    have cEt : ContinuousOn Etri (Icc (-0.55) 0.40) := by
+      have d : ∀ k c : ℝ, 1 ≤ k → 0 < c → ∀ f : ℝ → ℝ, Continuous f →
+          ContinuousOn (fun y => f y / (c * (k + y))) (Icc (-0.55) 0.40) := fun k c hk hc f cf =>
+        cf.continuousOn.div (by fun_prop) fun y hy => (mul_pos hc (by linarith [hy.1])).ne'
+      have e : ContinuousOn (fun y : ℝ => (1 - y) / 2) (Icc (-0.55) 0.40) := by fun_prop
+      exact ((e.sub (d 1 0.44 le_rfl (by norm_num) (fun y => 0.33 ^ 2 * y ^ 2) (by fun_prop))).sub
+        (d 2 0.56 (by norm_num) (by norm_num) (fun y => 0.42 ^ 2 * (1 / 2 + y) ^ 2) (by fun_prop))).sub
+        (d 3 0.72 (by norm_num) (by norm_num) (fun y => 0.28 ^ 2 * (1 + y) ^ 2) (by fun_prop))
+    exact continuousOn_const.mul (cD.sub ((cX.pow 2).div cEt fun y hy => (Etri_pos hy.1 hy.2).ne'))
+  obtain ⟨C2, hC2⟩ := isCompact_Icc.exists_bound_of_continuousOn cE
+  have hCb : ∀ t, |Kb t| ≤ C1 + C2 := fun t => by
+    rw [eKb]; exact (abs_add_le _ _).trans (add_le_add (hC1 t) (hC2 _ ⟨(gb t).1, (gb t).2⟩))
+  have iK : ∀ K : ℝ → ℝ, ∀ C, Measurable K → (∀ t, |K t| ≤ C) → ∀ R : ℝ → ℝ, Continuous R → (∀ t, |R t| ≤ 1) →
+      Integrable fun t => W t * R t * K t * Y t ^ 2 := fun K C mK bK R cR bR =>
+    ((wt R Y cR bR i1).bdd_mul mK.aestronglyMeasurable (.of_forall bK)).congr (.of_forall fun t => by ring)
+  have ca := short_gen 0 a0 a1 d0.le (by norm_num : (0:ℝ) < 0.01) (wW.mul (.of (C := 1)
+    (fun t => abs_le.2 ⟨by linarith [w1 t], by linarith [w0 t]⟩) Qpos fun t => (PQ t).2.1)) dY (by linarith) gap_a
+    (wt Q Y cQ bQ i1) (wt Q _ cQ bQ i2)
+  have cb := short_tri hb b13 (wW.mul (.of (C := 1)
+    (fun t => abs_le.2 ⟨by linarith [(A t).u1], by linarith [u0 t]⟩) Ppos fun t => (PQ t).1)) dY (fun t => by
+      rw [ehb]; exact ⟨by linarith [(gb t).1], (gb t).2, Etri_pos (gb t).1 (gb t).2⟩)
+    (wt P Y cP bP i1) (wt P _ cP bP i2) (iK Kb _ mKb hCb P cP bP)
+  -- the boundary term
+  have Ga := Gamma_pos_of_pos (show (0:ℝ) < 2 - a by linarith)
+  set m : ℝ → ℝ := fun t => exp (-(2 * D * t)) * (a / Gamma (2 - a)) with hm
+  have m0 : ∀ t, 0 < m t := fun t => mul_pos (exp_pos _) (div_pos a0 Ga)
+  have uu := (E U U _ _ _ _ cU.measurable cU.measurable (by linarith) (by linarith) uB uB).2
+  have uz := (E U Z _ _ _ _ cU.measurable cZ.measurable (by linarith) le_rfl uB zB).2
+  have zz := (E Z Z _ _ _ _ cZ.measurable cZ.measurable le_rfl le_rfl zB zB).2
+  have lim : ∀ l' : Filter ℝ, Tendsto (fun t => exp (-(2 * D * t)) * U t * U t) l' (𝓝 0) →
+      Tendsto (fun t => exp (-(2 * D * t)) * U t * Z t) l' (𝓝 0) → Tendsto (fun t => exp (-(2 * D * t)) * Z t * Z t) l' (𝓝 0) →
+      Tendsto (fun t => m t * (-v * U t ^ 2 / 2 + s₀ * U t * Z t + l * Z t ^ 2 / 2)) l' (𝓝 0) := fun l' h1 h2 h3 => by
+    have h := (((h1.const_mul (-v / 2)).add (h2.const_mul s₀)).add (h3.const_mul (l / 2))).mul_const (a / Gamma (2 - a))
+    simp only [mul_zero, add_zero, zero_mul] at h
+    exact h.congr fun t => by simp only [hm]; ring
+  refine prim_test (W := W) (W' := fun t => -(2 * D) - q' t) (Ka := Ka) (Kb := Kb) (p := 0)
+    (C := max (max Ca (C1 + C2)) (max (2 * D + (2 + c.Bb * 2)) CY))
+    (F := fun t => m t * (-v * U t ^ 2 / 2 + s₀ * U t * Z t + l * Z t ^ 2 / 2))
+    (F' := fun t => m t * (-(2 * D) * (-v * U t ^ 2 / 2 + s₀ * U t * Z t + l * Z t ^ 2 / 2)
+      - v * U t * (Y t - (1 - (a - b)) * U t) + s₀ * ((Y t - (1 - (a - b)) * U t) * Z t + U t * ((a - b) * Z t - Y t))
+      + l * Z t * ((a - b) * Z t - Y t)))
+    (c := fun t => m t * (Gamma (2 - a) / a * (Ka t * Q t / Gamma (2 - a) + Kb t * P t / Gamma (2 - b)
+      + (2 * D + q' t) / 2) / q t - C (Q t / q t)))
+    (by linarith) (by linarith) cP cQ bP bQ wW
+    (fun t => (bW' t).trans ((le_max_left _ _).trans (le_max_right _ _))) (fun t => ?_) mKa mKb
+    (fun t => (hCa t).trans ((le_max_left _ _).trans (le_max_left _ _)))
+    (fun t => (hCb t).trans ((le_max_right _ _).trans (le_max_left _ _))) dY i1 i2 ca.1
+    (ca.2.2 Ka 0 0 0 0 (iK Ka _ mKa hCa Q cQ bQ) fun t a' y B => ?_) cb.1 cb.2 (fun t => ?_)
+    (lim _ uu.1 uz.1 zz.1) (by simpa only [min_self] using (lim _ uu.2 uz.2 zz.2).min (tendsto_const_nhds (x := (0:ℝ))))
+    (fun t => ?_) (fun t => ?_)
+  · exact (pr_bdd (by linarith) (by linarith) bY' t).trans ((le_max_right _ _).trans (le_max_right _ _))
+  · refine le_of_eq ?_
+    simp only [hKa, Kbas, Finset.sum_range_zero]; ring
+  · have d1 : HasDerivAt m (m t * -(2 * D)) t := by
+      have h : HasDerivAt (fun x => exp (-(2 * D * x))) (exp (-(2 * D * t)) * -(2 * D)) t := by
+        simpa using (((hasDerivAt_id t).const_mul (2 * D)).neg).exp
+      exact (h.mul_const (a / Gamma (2 - a))).congr_deriv (by simp only [hm]; ring)
+    refine (d1.fun_mul (((((dU t).fun_pow 2).const_mul (-v)).div_const 2).fun_add (((dU t).const_mul s₀).fun_mul (dZ t))
+      |>.fun_add ((((dZ t).fun_pow 2).const_mul l).div_const 2))).congr_deriv ?_
+    push_cast; ring
+  · -- the scalar obligation
+    refine mul_pos (m0 t) (sub_pos.2 ?_)
+    rw [lt_div_iff₀ (qpos t), mul_comm]
+    refine lt_of_lt_of_eq (G t).2.2 ?_
+    have eA : Ka t = 1 - a ^ 2 - a + (γa t - (a - b)) * Hs a (γa t) := by
+      simp only [hKa, Kbas, eha]
+      rw [Hs, ← tsum_mul_left]
+      refine congrArg _ (tsum_congr fun i => ?_)
+      rw [show (i:ℝ) + 1 + (a - b) + (γa t - (a - b)) = i + 1 + γa t by ring]; ring
+    have Gb := (Gamma_pos_of_pos (show (0:ℝ) < 2 - b by linarith)).ne'
+    have Ga' := Ga.ne'
+    have a00 := a0.ne'
+    have eB' : Kb t = Ktri b (γb t) := by simp only [hKb, ehb]
+    rw [eA, eB']
+    simp only [Ncost, etaB, hγa, hγb, hq', hf, dlt, hD]
+    field_simp
     ring
-  have eqq : Qtl a b F c (P t) (Q t) = q t := rfl
-  have Ga := (Gamma_pos_of_pos (show (0:ℝ) < 2 - a by linarith)).ne'
-  have Gb := (Gamma_pos_of_pos (show (0:ℝ) < 2 - b by linarith)).ne'
+  have key := mul_nonneg (m0 t).le (quad (Q t / q t) (Y t) (U t) (Z t))
+  have q0 := (qpos t).ne'
   have a00 := a0.ne'
-  rw [eA]
-  simp only [Ncost, etaB, hKb, hγa, hγb, hq', hf, dlt]
+  have Ga' := Ga.ne'
+  have eW : W t = m t * (Gamma (2 - a) / a) / q t := by simp only [hW, hm]; field_simp
+  rw [eW]
+  refine (le_add_of_nonneg_right key).trans_eq ?_
   field_simp
   ring
 
+/-- the same, for an obligation that uses only the values at the point -/
+theorem inj_both {a b F σ v s₀ l : ℝ} (hb : 0 < b) (hab : b < a) (hs : a + b < 1) (b13 : b ≤ 1 / 3) (F0 : 0 < F)
+    (σ0 : 0 < σ) (σ1 : σ < a - b) (c : Corr) (C : ℝ → ℝ) (cC : Continuous C)
+    (quad : ∀ ρ y U Z : ℝ, let k := 1 - (a - b); let z := (a - b) * (1 - a ^ 2) / a
+      0 ≤ C ρ * y ^ 2 + v * (1 - σ) * U ^ 2 + s₀ * (2 * σ - 1) * U * Z + l * σ * Z ^ 2
+        + y * ((ρ * k - v - s₀) * U + (s₀ - l - ρ * z) * Z))
+    (H : ∀ P q u w M : ℝ, Pt a b P q u w M → GoodW a b F σ c C P q u w) : InjAt a b :=
+  inj_gen hb hab hs b13 F0 σ0 σ1 c C cC quad fun _ p t => H _ _ _ _ _ ⟨adm hb hab hs p t, fun c0 c1 c00 c10 tan =>
+    ⟨ceil_tan hb hab hs p c00 c10 tan t, slope_W hb hab hs p (fun s => ceil_tan hb hab hs p c00 c10 tan s) t⟩⟩
+
 /-! ## The two choices of the quadratic form -/
-/-- (R): the rank-one choice -/
-theorem inj_rank {a b F : ℝ} (hb : 0 < b) (hab : b < a) (hs : a + b < 1) (b13 : b ≤ 1 / 3) (F0 : 0 < F) (c : Corr)
+/-- (R): the rank-one choice, facts given per profile -/
+theorem inj_rank_gen {a b F : ℝ} (hb : 0 < b) (hab : b < a) (hs : a + b < 1) (b13 : b ≤ 1 / 3) (F0 : 0 < F) (c : Corr)
     (kz : (a - b) * (1 - a ^ 2) / a < 1 - (a - b)) (t1 : 1 / a - a < 1)
-    (H : ∀ P q u w M : ℝ, Pt a b P q u w M →
-      let k := 1 - (a - b); let z := (a - b) * (1 - a ^ 2) / a
-      Good a b F (z / (k + z)) c (fun ρ => (k + z) ^ 2 / (4 * (k - z)) * (1 - ρ) ^ 2) P q u w) : InjAt a b := by
+    (H : ∀ φ, Pr a b φ → ∀ t, let k := 1 - (a - b); let z := (a - b) * (1 - a ^ 2) / a
+      GoodW a b F (z / (k + z)) c (fun ρ => (k + z) ^ 2 / (4 * (k - z)) * (1 - ρ) ^ 2)
+        (Pp a b (dens φ) t) (Qp a b (dens φ) t) (sl a (dens φ) t) (sl b (dens φ) t)) : InjAt a b := by
   set k := 1 - (a - b) with hk
   set z := (a - b) * (1 - a ^ 2) / a with hz
   have a0 : 0 < a := by linarith
@@ -483,9 +466,9 @@ theorem inj_rank {a b F : ℝ} (hb : 0 < b) (hab : b < a) (hs : a + b < 1) (b13 
       rw [hz, hk]; field_simp; ring
     have : 0 < (a - b) * k * (1 - (1 / a - a)) := mul_pos (mul_pos d0 k0) (by linarith)
     linarith
-  refine inj_both (v := k - 2 * k * z / (k + z)) (s₀ := 2 * k * z / (k + z)) (l := 2 * k * z / (k + z) - z)
+  refine inj_gen (v := k - 2 * k * z / (k + z)) (s₀ := 2 * k * z / (k + z)) (l := 2 * k * z / (k + z) - z)
     hb hab hs b13 F0 (div_pos z0 kz0) σd c (fun ρ => (k + z) ^ 2 / (4 * (k - z)) * (1 - ρ) ^ 2) (by fun_prop)
-    (fun ρ y U Z => ?_) H
+    (fun ρ y U Z => ?_) fun φ p t => H φ p t
   simp only [← hk, ← hz]
   have m := kz0.ne'
   have n := kmz.ne'
@@ -498,6 +481,15 @@ theorem inj_rank {a b F : ℝ} (hb : 0 < b) (hab : b < a) (hs : a + b < 1) (b13 
   rw [e]
   exact mul_nonneg (div_nonneg kmz.le (sq_nonneg _)) (sq_nonneg _)
 
+/-- (R): the rank-one choice -/
+theorem inj_rank {a b F : ℝ} (hb : 0 < b) (hab : b < a) (hs : a + b < 1) (b13 : b ≤ 1 / 3) (F0 : 0 < F) (c : Corr)
+    (kz : (a - b) * (1 - a ^ 2) / a < 1 - (a - b)) (t1 : 1 / a - a < 1)
+    (H : ∀ P q u w M : ℝ, Pt a b P q u w M →
+      let k := 1 - (a - b); let z := (a - b) * (1 - a ^ 2) / a
+      Good a b F (z / (k + z)) c (fun ρ => (k + z) ^ 2 / (4 * (k - z)) * (1 - ρ) ^ 2) P q u w) : InjAt a b :=
+  inj_rank_gen hb hab hs b13 F0 c kz t1 fun _ p t => (H _ _ _ _ _ ⟨adm hb hab hs p t, fun c0 c1 c00 c10 tan =>
+    ⟨ceil_tan hb hab hs p c00 c10 tan t, slope_W hb hab hs p (fun s => ceil_tan hb hab hs p c00 c10 tan s) t⟩⟩).w
+
 /-- (H): the half shift -/
 theorem inj_half {a b F v s₀ l : ℝ} (hb : 0 < b) (hab : b < a) (hs : a + b < 1) (b13 : b ≤ 1 / 3) (F0 : 0 < F)
     (c : Corr) (d : 1 / 2 < a - b) (v0 : 0 < v) (l0 : 0 < l)
@@ -506,7 +498,7 @@ theorem inj_half {a b F v s₀ l : ℝ} (hb : 0 < b) (hab : b < a) (hs : a + b <
       Good a b F (1 / 2) c (fun ρ => (ρ * k - v - s₀) ^ 2 / (2 * v) + (s₀ - l - ρ * z) ^ 2 / (2 * l)) P q u w) :
     InjAt a b := by
   refine inj_both (v := v) (s₀ := s₀) (l := l) hb hab hs b13 F0 (by norm_num : (0:ℝ) < 1/2) d c _ (by fun_prop)
-    (fun ρ y U Z => ?_) H
+    (fun ρ y U Z => ?_) fun _ _ _ _ _ h => (H _ _ _ _ _ h).w
   intro k z
   have m := v0.ne'
   have n := l0.ne'

@@ -1,7 +1,6 @@
 import Pos.Pass13
 import Pos.Pass14
 import Pos.Pass12
-import Pos.Contract
 
 namespace Smol1
 open Real MeasureTheory Set Filter Topology

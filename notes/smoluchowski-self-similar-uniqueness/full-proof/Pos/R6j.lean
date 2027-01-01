@@ -1,5 +1,5 @@
 import Pos.R6i
-import Pos.R1a
+import Pos.r15_Num
 import Pos.Adm
 
 /-! The lower bounds for `τ = P/Q` and `(1-u)τ` of `R6`, from the chord estimate. -/

@@ -1,7 +1,7 @@
 import Pos.R8a
 import Pos.Region
 import Pos.Gam
-import Pos.R1a
+import Pos.r15_Num
 /-! R8: `0.55 ≤ a ≤ 0.60`, `b ≤ 2a - 1` (PAPER.md 2334-2503), with the paired coefficients. -/
 open MeasureTheory Set Filter Topology Real Bio.smoluchowski_self_similar_uniqueness
 namespace Smol1
