@@ -27,8 +27,9 @@ There is no `sorry` in any file.
     lake build 'Statements.«smoluchowski-self-similar-uniqueness»'
     bash notes/smoluchowski-self-similar-uniqueness/full-proof/build.sh /path/for/compiled/files
 
-This compiles the files one after the other, imports first, with `Check.lean` last. Expect it to take hours. Files that
-do not depend on each other can be compiled in parallel. Every file compiled for us within 8.5 GB of memory.
+This compiles the files one after the other, imports first, with `Check.lean` last. Files that do not depend on each other
+can be compiled in parallel, which is much faster: ltselizeo measured about 22 minutes with 3, then 6 parallel jobs on 6 cores
+(about 1.5 CPU hours, at most about 10 GB of memory for all jobs together).
 
 ## Models
 
